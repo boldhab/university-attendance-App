@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && userDoc().status == 'active';
+    }
+
+    function isAdmin() {
+      return isActiveUser() && userDoc().role == 'admin';
+    }
+
+    function isTeacher() {
+      return isActiveUser() && userDoc().role == 'teacher';
+    }
+
+    function isStudent() {
+      return isActiveUser() && userDoc().role == 'student';
+    }
+
+    // Users collection:
+    // - Admins can read/write all user profiles
+    // - Users can read their own profile
+    // - Self-registration allowed only as 'student' with 'pending' status (prevents privilege escalation)
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.role == 'student' &&
+        request.resource.data.status == 'pending'
+      );
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.status == resource.data.status
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Students collection:
+    // - Admins can read/write all
+    // - Teachers can read students (for attendance lists)
+    // - Students can read/create their own student profile
+    match /students/{studentUid} {
+      allow read: if isAdmin() || isTeacher() || (isSignedIn() && request.auth.uid == studentUid);
+      allow create: if isAdmin() || (isSignedIn() && request.auth.uid == studentUid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Teachers collection:
+    // - Admins can read/write all
+    // - Active users can read teacher profiles (needed for schedule display)
+    match /teachers/{teacherUid} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    // Departments & Courses:
+    // - Anyone signed in (including pending registration) can read departments/courses
+    // - Only Admins can write
+    match /departments/{deptId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /courses/{courseId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Schedules:
+    // - Active users can read schedules
+    // - Only Admins can write schedules
+    match /schedules/{scheduleId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    // Attendance Sessions:
+    // - Active users (teachers & students) can read sessions
+    // - Teachers and Admins can create/update sessions; only Admins can delete
+    match /attendance_sessions/{sessionId} {
+      allow read: if isActiveUser();
+      allow create, update: if isAdmin() || isTeacher();
+      allow delete: if isAdmin();
+    }
+
+    // Attendance Records:
+    // - Admins and Teachers can read all records
+    // - Students can read their own records
+    // - Students can create their own Present record; Teachers/Admins can create/update
+    match /attendance_records/{recordId} {
+      allow read: if isAdmin() || isTeacher() || (isStudent() && resource.data.studentId == request.auth.uid);
+      allow create: if isAdmin() || isTeacher() || (
+        isStudent() &&
+        request.resource.data.studentId == request.auth.uid &&
+        request.resource.data.status == 'Present'
+      );
+      allow update: if isAdmin() || isTeacher();
+      allow delete: if isAdmin();
+    }
+
+    // Notifications:
+    // - Users can read/update (mark as read) their own notifications
+    // - Admins and Teachers can create notifications
+    match /notifications/{notificationId} {
+      allow read, update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || isTeacher();
+      allow delete: if isAdmin();
+    }
+  }
+}

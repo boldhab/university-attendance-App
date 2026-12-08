@@ -53,7 +53,7 @@ fun NotificationScreen(
                             Icon(Icons.Default.DoneAll, contentDescription = "Mark all as read", tint = schoolColor)
                         }
                     }
-                    if (notifications.isNotEmpty()) {
+                    if (notifications.isNotEmpty() && com.attendance.attendanceapp.BuildConfig.EMULATOR_HOST.isEmpty()) {
                         IconButton(onClick = { viewModel.clearAll() }) {
                             Icon(Icons.Default.Delete, contentDescription = "Clear all", tint = Color.Red.copy(alpha = 0.7f))
                         }
@@ -88,7 +88,9 @@ fun NotificationScreen(
                     NotificationItem(
                         notification = notification,
                         onMarkAsRead = { viewModel.markAsRead(notification.id) },
-                        onDelete = { viewModel.deleteNotification(notification.id) }
+                        onDelete = if (com.attendance.attendanceapp.BuildConfig.EMULATOR_HOST.isEmpty()) {
+                            { viewModel.deleteNotification(notification.id) }
+                        } else null
                     )
                 }
             }
@@ -100,7 +102,7 @@ fun NotificationScreen(
 fun NotificationItem(
     notification: Notification,
     onMarkAsRead: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (() -> Unit)?
 ) {
     val schoolColor = Color(0xFF006064)
     val sdf = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault())
@@ -168,7 +170,7 @@ fun NotificationItem(
                         Icon(Icons.Default.CheckCircle, contentDescription = "Mark as read", tint = schoolColor, modifier = Modifier.size(22.dp))
                     }
                 }
-                IconButton(onClick = onDelete) {
+                if (onDelete != null) IconButton(onClick = onDelete) {
                     Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
                 }
             }

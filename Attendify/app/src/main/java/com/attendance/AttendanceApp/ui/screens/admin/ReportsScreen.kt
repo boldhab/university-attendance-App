@@ -326,7 +326,9 @@ fun AdminStudentReportsTab(viewModel: AdminViewModel) {
                             
                             // For each student in this course/report
                             filteredStudents.forEach { student ->
-                                val attendance = allAttendance.find { it.sessionId == session.id && it.studentId == student.studentId }
+                                val attendance = allAttendance
+                                    .filter { it.sessionId == session.id && it.studentId in student.attendanceReferences }
+                                    .maxWithOrNull(compareBy<Attendance> { it.timestamp }.thenByDescending { it.id })
                                 val status = attendance?.status?.name ?: "Absent"
                                 append("$dateStr,$timeStr,$sessionCourseName,${student.name},$status\n")
                             }

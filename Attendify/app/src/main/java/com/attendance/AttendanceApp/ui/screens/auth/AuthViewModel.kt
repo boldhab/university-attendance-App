@@ -40,21 +40,25 @@ class AuthViewModel(
         name: String,
         email: String,
         password: String,
-        role: Role,
-        studentId: String? = null,
-        departmentId: String? = null,
-        year: String? = null,
-        semester: String? = null
+        studentId: String,
+        departmentId: String,
+        year: String,
+        semester: String
     ) {
+        val user = User(id = "", name = name, email = email, role = Role.student)
+        val student = Student(studentId, "", departmentId, year, semester)
+        submitRegistration(user, password, student)
+    }
+
+    fun provisionTeacher(name: String, email: String, password: String) {
+        val user = User(id = "", name = name, email = email, role = Role.teacher,
+            status = com.attendance.attendanceapp.domain.model.UserStatus.active)
+        submitRegistration(user, password, null)
+    }
+
+    private fun submitRegistration(user: User, password: String, student: Student?) {
         _authState.value = AuthState.Loading
         viewModelScope.launch {
-            val status = if (role == Role.teacher) com.attendance.attendanceapp.domain.model.UserStatus.active 
-                         else com.attendance.attendanceapp.domain.model.UserStatus.pending
-            val user = User(id = "", name = name, email = email, role = role, status = status)
-            val student = if (role == Role.student && studentId != null) {
-                Student(studentId = studentId, userId = "", departmentId = departmentId, year = year ?: "", semester = semester ?: "1")
-            } else null
-            
             val result = userRepository.signUp(user, password, student)
             result.onSuccess { registeredUser ->
                 _authState.value = AuthState.Authenticated(registeredUser)

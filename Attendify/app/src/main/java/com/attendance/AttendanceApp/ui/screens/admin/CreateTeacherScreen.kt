@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.attendance.attendanceapp.ui.screens.auth.AuthViewModel
 import com.attendance.attendanceapp.ui.screens.auth.AuthState
-import com.attendance.attendanceapp.domain.model.Role
 import com.attendance.attendanceapp.ui.screens.auth.AuthTextField
 import com.attendance.attendanceapp.ui.screens.common.AttendifyTopBar
 
@@ -130,12 +129,10 @@ fun CreateTeacherScreen(
 
                 Button(
                     onClick = {
-                        viewModel.signUp(
+                        viewModel.provisionTeacher(
                             name = teacherName,
                             email = email,
-                            password = password,
-                            role = Role.teacher,
-                            departmentId = department
+                            password = password
                         )
                     },
                     modifier = Modifier
