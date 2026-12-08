@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function activeRole(roles) {
+      return signedIn() && exists(userPath()) &&
+        get(userPath()).data.id == request.auth.uid &&
+        get(userPath()).data.status == 'active' &&
+        get(userPath()).data.role in roles;
+    }
+
+    function admin() {
+      return activeRole(['admin']);
+    }
+
+    function self(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function studentCohort(schedule) {
+      let path = /databases/$(database)/documents/students/$(request.auth.uid);
+      return exists(path) && get(path).data.userId == request.auth.uid &&
+        schedule.departmentId == get(path).data.departmentId &&
+        schedule.year == get(path).data.year &&
+        schedule.semester == get(path).data.semester;
+    }
+
+    function teacherDepartment(course) {
+      let path = /databases/$(database)/documents/teachers/$(request.auth.uid);
+      return exists(path) && get(path).data.userId == request.auth.uid &&
+        get(path).data.departmentId is string &&
+        course.departmentId == get(path).data.departmentId;
+    }
+
+    function ownsSession(scheduleId) {
+      let path = /databases/$(database)/documents/schedules/$(scheduleId);
+      return exists(path) && get(path).data.teacherId == request.auth.uid;
+    }
+
+    function ownsAttendanceSession(sessionId) {
+      let path = /databases/$(database)/documents/attendance_sessions/$(sessionId);
+      return exists(path) && ownsSession(get(path).data.scheduleId);
+    }
+
+    match /users/{uid} {
+      allow get: if self(uid) || admin();
+      allow list: if admin();
+      allow update: if self(uid) && activeRole(['admin', 'teacher', 'student']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120;
+    }
+
+    match /students/{uid} {
+      allow get: if admin() || (self(uid) && activeRole(['student']));
+      allow list: if admin();
+    }
+
+    match /teachers/{uid} {
+      allow get: if admin() || (self(uid) && activeRole(['teacher']));
+      allow list: if admin();
+    }
+
+    match /departments/{departmentId} {
+      allow read: if activeRole(['admin', 'teacher', 'student']);
+    }
+
+    match /courses/{courseId} {
+      allow read: if admin() ||
+        (activeRole(['teacher']) && teacherDepartment(resource.data)) ||
+        (activeRole(['student']) && studentCohort(resource.data));
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if admin() ||
+        (activeRole(['teacher']) && resource.data.teacherId == request.auth.uid) ||
+        (activeRole(['student']) && studentCohort(resource.data));
+    }
+
+    match /attendance_sessions/{sessionId} {
+      allow read: if admin() ||
+        (activeRole(['teacher']) && ownsSession(resource.data.scheduleId));
+    }
+
+    match /attendance_records/{recordId} {
+      allow read: if admin() ||
+        (activeRole(['teacher']) && ownsAttendanceSession(resource.data.sessionId)) ||
+        (activeRole(['student']) && resource.data.studentId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if admin() ||
+        (activeRole(['teacher', 'student']) && resource.data.userId == request.auth.uid);
+      allow update: if activeRole(['admin', 'teacher', 'student']) &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']) &&
+        request.resource.data.isRead == true;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

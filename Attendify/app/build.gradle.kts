@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     id("com.google.gms.google-services")
 }
 
@@ -17,10 +18,22 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("String", "EMULATOR_HOST", "\"\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    testBuildType = "emulator"
+    sourceSets.getByName("androidTest").assets.srcDir("schemas")
+
     buildTypes {
+        create("emulator") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".emulator"
+            matchingFallbacks += "debug"
+            val host = providers.gradleProperty("attendifyEmulatorHost").orElse("10.0.2.2").get()
+            require(host in setOf("10.0.2.2", "127.0.0.1")) { "Use the Android emulator or adb reverse." }
+            buildConfigField("String", "EMULATOR_HOST", "\"$host\"")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -38,7 +51,12 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
@@ -55,10 +73,7 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
 
     // Room
     implementation(libs.androidx.room.runtime)

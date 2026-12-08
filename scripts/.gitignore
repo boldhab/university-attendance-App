@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Environment variables (contains credential paths)
+.env
+.env.local
+
+# Service account keys and credential files
+*.json
+!package.json
+!package-lock.json
+
+# GitHub backlog manifests
+!/github/labels.json
+!/github/milestones.json
+!/github/issues.json
+
+# Exported database backups
+exports/

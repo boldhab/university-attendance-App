@@ -1,0 +1,22 @@
+title = "Attendify secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gcp-api-key"
+  [[rules.allowlists]]
+  description = "Public Firebase Android client key field"
+  condition = "AND"
+  paths = ['''(?:^|/)Attendify/app/google-services\.json$''']
+  regexTarget = "line"
+  regexes = ['''"current_key"\s*:''']
+
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  description = "Public Firebase Android client API identifier"
+  condition = "AND"
+  paths = ['''(?:^|/)Attendify/app/google-services\.json$''']
+  regexTarget = "line"
+  regexes = ['''"current_key"\s*:\s*"AIza[0-9A-Za-z_-]{35}"''']

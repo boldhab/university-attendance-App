@@ -39,13 +39,12 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Initialize Firebase first
-        try {
-            if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
-                com.google.firebase.FirebaseApp.initializeApp(this)
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("App", "Firebase initialization failed", e)
+        val firebase = FirebaseApp.getApps(this).firstOrNull() ?: FirebaseApp.initializeApp(this)
+        val emulatorHost = BuildConfig.EMULATOR_HOST
+        if (emulatorHost.isNotEmpty()) {
+            check(firebase?.options?.projectId == "demo-attendify") { "Demo Firebase configuration required" }
+            FirebaseManager.auth.useEmulator(emulatorHost, 9099)
+            FirebaseManager.firestore.useEmulator(emulatorHost, 8080)
         }
     }
 }

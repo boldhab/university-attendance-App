@@ -1,0 +1,30 @@
+[
+  {
+    "title": "M1 \u2014 Project Foundation",
+    "description": "ATT-01 to ATT-03: Repository structure, development environments, and baseline CI/testing."
+  },
+  {
+    "title": "M2 \u2014 Core Attendance and Security",
+    "description": "ATT-04 to ATT-08: Trusted backend, RBAC, session lifecycle, fraud prevention, rotating QR, and write reliability."
+  },
+  {
+    "title": "M3 \u2014 Administrator Web Application",
+    "description": "ATT-09 to ATT-15: Next.js admin web app, auth, student/teacher/academic/schedule management, and mobile admin retirement."
+  },
+  {
+    "title": "M4 \u2014 Database and Architecture",
+    "description": "ATT-16 to ATT-19: Schema standardization, Room migrations, Firestore/Room sync, and MVVM/domain refactoring."
+  },
+  {
+    "title": "M5 \u2014 Mobile Application Modernization",
+    "description": "ATT-20 to ATT-23: Mobile design system, student/teacher dashboards, accessibility, dark mode, and localization."
+  },
+  {
+    "title": "M6 \u2014 Advanced Features",
+    "description": "ATT-24 to ATT-27: Proximity verification, correction requests, audit logs, report exports, push notifications, and offline access."
+  },
+  {
+    "title": "M7 \u2014 Testing, Deployment and Documentation",
+    "description": "ATT-28 to ATT-30: Comprehensive automated testing, CI/CD deployment, and final release documentation."
+  }
+]

@@ -1,0 +1,97 @@
+[
+  {
+    "name": "priority:P0",
+    "color": "b60205",
+    "description": "Critical security, data integrity or core functionality"
+  },
+  {
+    "name": "priority:P1",
+    "color": "d93f0b",
+    "description": "High-priority functionality or architectural improvement"
+  },
+  {
+    "name": "priority:P2",
+    "color": "fbca04",
+    "description": "Medium-priority feature or user experience improvement"
+  },
+  {
+    "name": "mobile",
+    "color": "1d76db",
+    "description": "Android mobile application (Kotlin / Jetpack Compose)"
+  },
+  {
+    "name": "admin-web",
+    "color": "0e8a16",
+    "description": "Administrator web application (Next.js / TypeScript)"
+  },
+  {
+    "name": "backend",
+    "color": "5319e7",
+    "description": "Trusted backend services and Cloud Functions"
+  },
+  {
+    "name": "database",
+    "color": "006b75",
+    "description": "Firestore, Room database, schemas and migrations"
+  },
+  {
+    "name": "security",
+    "color": "d73a4a",
+    "description": "Authentication, authorization, rules and data protection"
+  },
+  {
+    "name": "bug",
+    "color": "d73a4a",
+    "description": "Something isn't working"
+  },
+  {
+    "name": "enhancement",
+    "color": "a2eeef",
+    "description": "New feature or request"
+  },
+  {
+    "name": "refactor",
+    "color": "cfd3d7",
+    "description": "Code structure, architecture or technical debt improvement"
+  },
+  {
+    "name": "architecture",
+    "color": "0052cc",
+    "description": "System architecture and repository structure"
+  },
+  {
+    "name": "testing",
+    "color": "bfd4f2",
+    "description": "Automated unit, integration, security and UI tests"
+  },
+  {
+    "name": "documentation",
+    "color": "0075ca",
+    "description": "Improvements or additions to documentation"
+  },
+  {
+    "name": "ui-ux",
+    "color": "f9d0c4",
+    "description": "User interface and user experience design"
+  },
+  {
+    "name": "devops",
+    "color": "c2e0c6",
+    "description": "CI/CD, environments, deployment and tooling"
+  },
+  {
+    "name": "projector",
+    "color": "fef2c0",
+    "description": "Classroom web projector component"
+  },
+  {
+    "name": "performance",
+    "color": "fbca04",
+    "description": "Performance, caching and query optimization"
+  },
+  {
+    "name": "accessibility",
+    "color": "f143ab",
+    "description": "Barrier affecting people with disabilities"
+  }
+]

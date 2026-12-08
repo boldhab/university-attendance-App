@@ -1,0 +1,17 @@
+name: Bug report
+description: Report behavior that differs from expectations.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and actual behavior
+      description: Include app version and environment. Remove private data and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
