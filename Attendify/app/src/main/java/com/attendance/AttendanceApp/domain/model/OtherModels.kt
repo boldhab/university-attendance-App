@@ -61,6 +61,7 @@ data class CourseAttendanceReport(
 
 data class StudentReportItem(
     val studentId: String,
+    val attendanceReferences: Set<String>,
     val name: String,
     val departmentId: String,
     val semester: String,

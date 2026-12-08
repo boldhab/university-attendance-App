@@ -38,8 +38,8 @@ import com.attendance.attendanceapp.data.local.entity.UserEntity
         AttendanceEntity::class,
         NotificationEntity::class
     ],
-    version = 10,
-    exportSchema = false
+    version = 11,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -67,8 +67,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .fallbackToDestructiveMigration()
-                    .fallbackToDestructiveMigrationOnDowngrade() // Handle version downgrades
+                    .addMigrations(MIGRATION_10_11)
                     .build()
                     .also { INSTANCE = it }
             }
