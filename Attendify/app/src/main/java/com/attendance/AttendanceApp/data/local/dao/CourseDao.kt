@@ -2,20 +2,19 @@ package com.attendance.attendanceapp.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.attendance.attendanceapp.data.local.entity.CourseEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CourseDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertCourse(course: CourseEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAll(courses: List<CourseEntity>)
 
     @Update
