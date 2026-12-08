@@ -194,28 +194,52 @@ fun NavGraph(navController: NavHostController) {
                 }
             }
             composable("scan") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("student_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("student_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
                     QRScannerScreen(viewModel = vm, onClose = { navController.popBackStack() }) 
                 }
             }
             composable("student_schedules") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("student_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("student_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
                     StudentCourseSchedulesScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
                 }
             }
             composable("student_history") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("student_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("student_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
                     AttendanceHistoryScreen(viewModel = vm, initialTab = 1, onNavigateBack = { navController.popBackStack() })
                 }
             }
             composable("attendance_reports") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("student_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("student_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
                     AttendanceHistoryScreen(viewModel = vm, initialTab = 0, onNavigateBack = { navController.popBackStack() })
@@ -247,7 +271,13 @@ fun NavGraph(navController: NavHostController) {
                 }
             }
             composable("start_session") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("teacher_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("teacher_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
                     StartSessionScreen(
@@ -263,10 +293,12 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("qr_display/{sessionId}") { backStackEntry ->
                 val sessionId = backStackEntry.arguments?.getString("sessionId") ?: ""
-                val parent = try {
-                    navController.getBackStackEntry("teacher_graph")
-                } catch (e: Exception) {
-                    backStackEntry
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("teacher_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
                 }
                 
                 if (factory != null) {
@@ -281,14 +313,26 @@ fun NavGraph(navController: NavHostController) {
                 }
             }
             composable("teacher_reports") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("teacher_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("teacher_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
                     TeacherReportsScreen(viewModel = vm, onNavigateToAttendance = { id -> navController.navigate("attendance_list/$id") }, onNavigateBack = { navController.popBackStack() })
                 }
             }
             composable("teacher_schedules") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("teacher_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("teacher_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
                     TeacherSchedulesScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
@@ -319,14 +363,26 @@ fun NavGraph(navController: NavHostController) {
                 }
             }
             composable("manage_users") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("admin_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("admin_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.admin.AdminViewModel = viewModel(parent, factory = factory)
                     ManageUsersScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() }, onCreateTeacher = { navController.navigate(Screen.CreateTeacher.route) }, onEditUser = { id -> navController.navigate(Screen.EditUser.createRoute(id)) })
                 }
             }
             composable("admin_reports") { backStackEntry ->
-                val parent = try { navController.getBackStackEntry("admin_graph") } catch(e: Exception) { backStackEntry }
+                val parent = remember(backStackEntry) {
+                    try {
+                        navController.getBackStackEntry("admin_graph")
+                    } catch (_: IllegalArgumentException) {
+                        backStackEntry
+                    }
+                }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.admin.AdminViewModel = viewModel(parent, factory = factory)
                     AdminReports(viewModel = vm, onNavigateBack = { navController.popBackStack() })

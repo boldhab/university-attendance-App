@@ -180,6 +180,7 @@ private fun vibrate(context: android.content.Context, duration: Long) {
     }
 }
 
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun CameraPreview(
     modifier: Modifier,

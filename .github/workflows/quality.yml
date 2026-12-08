@@ -2,7 +2,7 @@ name: Quality checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
 permissions:
   contents: read
 
@@ -19,7 +19,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 build-tools;35.0.0'
       - name: Supply synthetic Firebase client for compile-time checks
         run: |
           python3 - <<'PY'
@@ -56,11 +59,26 @@ jobs:
       FUNCTIONS_DISCOVERY_TIMEOUT: '60'
     steps:
       - uses: actions/checkout@v4
+      - name: Check whether the Functions package is in this checkout
+        id: backend
+        shell: bash
+        run: |
+          if [[ -f functions/package.json && -f functions/package-lock.json ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [[ -f functions/package.json || -f functions/package-lock.json || -d functions/src || -d functions/test ]]; then
+            echo "::error::The Functions package and its lockfile must be checked in together."
+            exit 1
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Functions source is absent from this checkout. Backend tests are skipped."
+          fi
       - uses: actions/setup-java@v4
+        if: steps.backend.outputs.available == 'true'
         with:
           distribution: temurin
           java-version: '21'
       - uses: actions/setup-node@v4
+        if: steps.backend.outputs.available == 'true'
         with:
           node-version: '22'
           cache: npm
@@ -68,21 +86,28 @@ jobs:
             functions/package-lock.json
             scripts/package-lock.json
       - uses: actions/cache@v4
+        if: steps.backend.outputs.available == 'true'
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-14.27.0
-      - run: npm ci --prefix scripts
-      - run: npm ci --prefix functions
-      - run: npm run --prefix functions build
+      - if: steps.backend.outputs.available == 'true'
+        run: npm ci --prefix scripts
+      - if: steps.backend.outputs.available == 'true'
+        run: npm ci --prefix functions
+      - if: steps.backend.outputs.available == 'true'
+        run: npm run --prefix functions build
       - name: Backend policy tests
+        if: steps.backend.outputs.available == 'true'
         shell: bash
         run: npm test --prefix functions | tee "$RUNNER_TEMP/attendify-backend-policy.log"
-      - run: npm install -g firebase-tools@14.27.0
+      - if: steps.backend.outputs.available == 'true'
+        run: npm install -g firebase-tools@14.27.0
       - name: Demo rules and backend integration
+        if: steps.backend.outputs.available == 'true'
         shell: bash
         run: bash scripts/emulators.sh exec "npm run --prefix functions test:emulator" | tee "$RUNNER_TEMP/attendify-emulator-tests.log"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.backend.outputs.available == 'true'
         with:
           name: backend-test-reports
           path: |
@@ -96,4 +121,4 @@ jobs:
         with:
           fetch-depth: 0
       - name: Scan Git history with redacted output
-        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git --config /repo/.gitleaks.toml --redact --no-banner /repo --log-opts="--all"
+        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore --redact=100 --no-banner /repo --log-opts="--all"
