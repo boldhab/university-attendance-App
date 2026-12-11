@@ -98,8 +98,9 @@ class AdminViewModel(
             val relevantSessionIds = relevantSessions.map { it.id }.toSet()
             
             // Check for both Firebase UID and Student ID to handle legacy or mixed records
-            val studentIds = setOfNotNull(user.id, profile.studentId)
-            val presentCount = attendances.count { it.studentId in studentIds && it.sessionId in relevantSessionIds }
+            val studentIds = studentProfiles.attendanceReferences(user.id)
+            val presentCount = attendances.filter { it.studentId in studentIds && it.sessionId in relevantSessionIds }
+                .latestBySession().count { it.status == AttendanceStatus.Present }
             
             val percentage = if (totalSessions > 0) {
                 (presentCount.toFloat() / totalSessions.toFloat()) * 100f
@@ -108,7 +109,8 @@ class AdminViewModel(
             }
 
             StudentReportItem(
-                studentId = user.id,
+                studentId = profile.studentId,
+                attendanceReferences = studentIds,
                 name = user.name,
                 departmentId = profile.departmentId ?: "",
                 semester = profile.semester,
@@ -175,7 +177,7 @@ class AdminViewModel(
     fun approveUser(user: User) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                userRepository.updateUser(user.copy(status = UserStatus.active))
+                userRepository.approveStudent(user)
                 _uiState.value = AdminUiState.Success("${user.name} approved")
             } catch (e: Exception) {
                 _uiState.value = AdminUiState.Error(e.message ?: "Failed to approve user")

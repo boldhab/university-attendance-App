@@ -16,7 +16,7 @@ import androidx.room.PrimaryKey
             entity = CourseEntity::class,
             parentColumns = ["courseId"],
             childColumns = ["courseId"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.NO_ACTION
         )
     ],
     indices = [Index(value = ["courseId"])]

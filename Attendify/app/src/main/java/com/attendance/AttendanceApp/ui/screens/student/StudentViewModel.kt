@@ -139,14 +139,14 @@ class StudentViewModel(
         val studentId = profile?.studentId
         
         val uidFlow = attendanceRepository.getAttendanceByStudent(uid)
-        val studentIdFlow = if (studentId != null && studentId != uid) {
+        val studentIdFlow = if (com.attendance.attendanceapp.BuildConfig.EMULATOR_HOST.isEmpty() && studentId != null && studentId != uid) {
             attendanceRepository.getAttendanceByStudent(studentId)
         } else {
             flowOf(emptyList())
         }
         
         combine(uidFlow, studentIdFlow) { list1, list2 ->
-            (list1 + list2).distinctBy { it.sessionId }
+            (list1 + list2).latestBySession()
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -253,8 +253,7 @@ class StudentViewModel(
         viewModelScope.launch {
             _uiState.value = StudentUiState.Loading
             try {
-                val profile = studentProfile.value
-                val studentIdToUse = profile?.studentId ?: currentUserId
+                check(currentUserId.isNotBlank()) { "Sign in before marking attendance" }
                 
                 // Use the new repository method that checks both local and remote
                 val session = attendanceRepository.findSessionByQrCode(qrCode)
@@ -265,7 +264,7 @@ class StudentViewModel(
                     val studentIdToUse = currentUserId
                     
                     // Check if already marked (fetch latest history)
-                    val history = attendanceRepository.getAttendanceByStudent(studentIdToUse).first()
+                    val history = attendanceHistory.value + attendanceRepository.getAttendanceByStudent(studentIdToUse).first()
                     val alreadyMarked = history.any { it.sessionId == session.id }
                     
                     if (alreadyMarked) {

@@ -11,6 +11,7 @@ interface UserRepository {
     fun getAllUsers(): Flow<List<User>>
     suspend fun insertUser(user: User): String
     suspend fun updateUser(user: User)
+    suspend fun approveStudent(user: User)
     suspend fun deleteUser(id: String)
     fun getAllStudentProfiles(): Flow<List<Student>>
     fun getStudentByUserId(userId: String): Flow<Student?>
@@ -22,7 +23,7 @@ interface UserRepository {
     suspend fun signIn(email: String, password: String): Result<User>
     suspend fun signUp(user: User, password: String, student: Student? = null): Result<User>
     suspend fun signOut()
-    fun getCurrentUser(): User?
+    suspend fun getCurrentUser(): User?
     fun getUsersByRole(role: Role): Flow<List<User>>
     
     // Password management

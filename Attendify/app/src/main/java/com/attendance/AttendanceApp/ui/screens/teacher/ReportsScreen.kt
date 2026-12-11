@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
+import com.attendance.attendanceapp.domain.model.Attendance
 import androidx.core.content.ContextCompat.startActivity
 import com.attendance.attendanceapp.ui.screens.common.AttendifyTopBar
 
@@ -333,7 +334,9 @@ fun StudentReportsTab(viewModel: TeacherViewModel) {
                             val timeStr = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(session.date))
                             
                             filteredStudents.forEach { student ->
-                                val attendance = allAttendance.find { it.sessionId == session.id && it.studentId == student.studentId }
+                                val attendance = allAttendance
+                                    .filter { it.sessionId == session.id && it.studentId in student.attendanceReferences }
+                                    .maxWithOrNull(compareBy<Attendance> { it.timestamp }.thenByDescending { it.id })
                                 val status = attendance?.status?.name ?: "Absent"
                                 append("$dateStr,$timeStr,$sessionCourseName,${student.name},$status\n")
                             }

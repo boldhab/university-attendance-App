@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.attendance.attendanceapp.domain.model.Notification
 import com.attendance.attendanceapp.domain.repository.NotificationRepository
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -13,20 +14,27 @@ class NotificationViewModel(
     private val userRepository: com.attendance.attendanceapp.domain.repository.UserRepository
 ) : ViewModel() {
 
-    private val currentUserId = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+    private val auth = FirebaseAuth.getInstance()
+    private val currentUserId: String get() = auth.currentUser?.uid.orEmpty()
+    private val accountIds = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid.orEmpty()) }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
 
-    // Fetch the current user to get their role
-    private val currentUserRole = userRepository.getUserById(currentUserId)
-        .map { it?.role?.name ?: "" }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+    val notifications: StateFlow<List<Notification>> = accountIds.flatMapLatest { uid ->
+        if (uid.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            userRepository.getUserById(uid).map { it?.role?.name.orEmpty() }
+                .distinctUntilChanged().flatMapLatest { role ->
+                    notificationRepository.getNotificationsByUser(uid, role)
+                }.onStart { emit(emptyList()) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
 
-    val notifications: StateFlow<List<Notification>> = currentUserRole.flatMapLatest { role ->
-        notificationRepository.getNotificationsByUser(currentUserId, role)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val unreadCount: StateFlow<Int> = currentUserRole.flatMapLatest { role ->
-        notificationRepository.getUnreadCount(currentUserId, role)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val unreadCount: StateFlow<Int> = notifications.map { notices -> notices.count { !it.isRead } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), 0)
 
     fun markAsRead(id: String) {
         viewModelScope.launch {

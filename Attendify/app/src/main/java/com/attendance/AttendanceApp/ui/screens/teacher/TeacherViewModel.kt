@@ -130,9 +130,10 @@ class TeacherViewModel(
             val sessionIds = studentRelevantSessions.map { it.id }.toSet()
             
             // Check for both Firebase UID and Student ID to handle legacy or mixed records
-            val studentIds = setOfNotNull(user.id, profile.studentId)
+            val studentIds = studentProfiles.attendanceReferences(user.id)
             // Count specific statuses
             val studentAttendanceRecords = attendances.filter { it.studentId in studentIds && it.sessionId in sessionIds }
+                .latestBySession()
             val presentCount = studentAttendanceRecords.count { it.status == AttendanceStatus.Present }
             val permissionCount = studentAttendanceRecords.count { it.status == AttendanceStatus.Permission }
             
@@ -146,7 +147,8 @@ class TeacherViewModel(
             }
 
             StudentReportItem(
-                studentId = user.id,
+                studentId = profile.studentId,
+                attendanceReferences = studentIds,
                 name = user.name,
                 departmentId = profile.departmentId ?: "",
                 semester = profile.semester,
@@ -269,7 +271,8 @@ class TeacherViewModel(
 
             relevantStudents.map { student ->
                 // Sort records by timestamp to always get the latest update if duplicates exist
-                val record = records.filter { it.studentId == student.id }.sortedByDescending { it.timestamp }.firstOrNull()
+                val references = profiles.attendanceReferences(student.id)
+                val record = records.filter { it.studentId in references }.latestBySession().firstOrNull()
                 SessionStudentReport(
                     studentId = student.id,
                     name = student.name,
@@ -289,7 +292,9 @@ class TeacherViewModel(
             try {
                 // Query the repository directly for the latest session attendance to avoid stale or uninitialized state
                 val records = attendanceRepository.getAttendanceBySession(sessionId).first()
-                val existing = records.find { it.studentId == studentId }
+                val profiles = userRepository.getAllStudentProfiles().first()
+                val references = profiles.attendanceReferences(studentId)
+                val existing = records.filter { it.studentId in references }.latestBySession().firstOrNull()
                 
                 if (existing != null) {
                     // Update existing record

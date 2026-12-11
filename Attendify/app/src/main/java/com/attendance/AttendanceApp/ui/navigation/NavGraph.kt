@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -55,6 +58,7 @@ import com.attendance.attendanceapp.ui.screens.teacher.TeacherSchedulesScreen
 
 @Composable
 fun NavGraph(navController: NavHostController) {
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val app = context.applicationContext as? App
     
@@ -91,36 +95,23 @@ fun NavGraph(navController: NavHostController) {
                         navController.navigate(Screen.Login.route) { popUpTo(Screen.Splash.route) { inclusive = true } }
                         return@SplashScreen
                     }
-                    try {
-                        val firebaseUser = FirebaseManager.currentUser
-                        if (firebaseUser != null) {
-                            FirebaseManager.usersCollection.document(firebaseUser.uid).get().addOnSuccessListener { doc ->
-                                try {
-                                    val role = doc?.getString("role")?.lowercase() ?: "student"
-                                    val status = doc?.getString("status")?.lowercase() ?: "pending"
-                                    if (status == "active" || role == "admin") {
-                                        val dest = when (role) {
-                                            "admin" -> "admin_graph"
-                                            "teacher" -> "teacher_graph"
-                                            else -> "student_graph"
-                                        }
-                                        navController.navigate(dest) { popUpTo(Screen.Splash.route) { inclusive = true } }
-                                    } else {
-                                        navController.navigate(if (status == "pending") "pending_approval" else Screen.Login.route) {
-                                            popUpTo(Screen.Splash.route) { inclusive = true }
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    navController.navigate(Screen.Login.route) { popUpTo(Screen.Splash.route) { inclusive = true } }
-                                }
-                            }.addOnFailureListener {
-                                navController.navigate(Screen.Login.route) { popUpTo(Screen.Splash.route) { inclusive = true } }
-                            }
+                    scope.launch {
+                        val destination = if (FirebaseManager.currentUser == null) {
+                            Screen.Onboarding.route
                         } else {
-                            navController.navigate(Screen.Onboarding.route) { popUpTo(Screen.Splash.route) { inclusive = true } }
+                            try {
+                                val user = app?.userRepository?.getCurrentUser()
+                                user?.accountDestination() ?: Screen.Login.route
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                Screen.Login.route
+                            }
                         }
-                    } catch (e: Exception) {
-                        navController.navigate(Screen.Login.route) { popUpTo(Screen.Splash.route) { inclusive = true } }
+                        if (destination == Screen.Login.route) FirebaseManager.signOut()
+                        navController.navigate(destination) {
+                            popUpTo(Screen.Splash.route) { inclusive = true }
+                        }
                     }
                 }
             )
@@ -134,12 +125,9 @@ fun NavGraph(navController: NavHostController) {
             if (authViewModel != null) {
                 LoginScreen(
                     viewModel = authViewModel,
-                    onLoginSuccess = { role ->
-                        val dest = when (role) {
-                            "admin" -> "admin_graph"
-                            "teacher" -> "teacher_graph"
-                            else -> "student_graph"
-                        }
+                    onLoginSuccess = { user ->
+                        val dest = user.accountDestination()
+                        if (dest == Screen.Login.route) FirebaseManager.signOut()
                         navController.navigate(dest) { popUpTo(Screen.Login.route) { inclusive = true } }
                     },
                     onNavigateToRegister = { navController.navigate(Screen.Register.route) },
@@ -195,11 +183,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("scan") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("student_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("student_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
@@ -208,11 +192,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("student_schedules") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("student_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("student_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
@@ -221,11 +201,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("student_history") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("student_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("student_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
@@ -234,11 +210,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("attendance_reports") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("student_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("student_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.student.StudentViewModel = viewModel(parent, factory = factory)
@@ -272,11 +244,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("start_session") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("teacher_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("teacher_graph")
                 }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
@@ -294,11 +262,7 @@ fun NavGraph(navController: NavHostController) {
             composable("qr_display/{sessionId}") { backStackEntry ->
                 val sessionId = backStackEntry.arguments?.getString("sessionId") ?: ""
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("teacher_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("teacher_graph")
                 }
                 
                 if (factory != null) {
@@ -314,11 +278,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("teacher_reports") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("teacher_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("teacher_graph")
                 }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
@@ -327,11 +287,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("teacher_schedules") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("teacher_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("teacher_graph")
                 }
                 if (factory != null) {
                     val vm: TeacherViewModel = viewModel(parent, factory = factory)
@@ -364,11 +320,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("manage_users") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("admin_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("admin_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.admin.AdminViewModel = viewModel(parent, factory = factory)
@@ -377,11 +329,7 @@ fun NavGraph(navController: NavHostController) {
             }
             composable("admin_reports") { backStackEntry ->
                 val parent = remember(backStackEntry) {
-                    try {
-                        navController.getBackStackEntry("admin_graph")
-                    } catch (_: IllegalArgumentException) {
-                        backStackEntry
-                    }
+                    navController.getBackStackEntry("admin_graph")
                 }
                 if (factory != null) {
                     val vm: com.attendance.attendanceapp.ui.screens.admin.AdminViewModel = viewModel(parent, factory = factory)

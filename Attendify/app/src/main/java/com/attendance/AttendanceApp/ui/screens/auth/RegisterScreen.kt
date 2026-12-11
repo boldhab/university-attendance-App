@@ -272,7 +272,6 @@ fun RegisterScreen(
                                 name = studentName.trim(),
                                 email = email.trim(),
                                 password = password.trim(),
-                                role = com.attendance.attendanceapp.domain.model.Role.student,
                                 studentId = studentId.trim(),
                                 departmentId = deptId,
                                 year = selectedYear,

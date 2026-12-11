@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "attendance_sessions",
-    indices = [Index(value = ["scheduleId"])]
+    indices = [Index("scheduleId"), Index("qrCode")]
 )
 data class SessionEntity(
     @PrimaryKey val sessionId: String,

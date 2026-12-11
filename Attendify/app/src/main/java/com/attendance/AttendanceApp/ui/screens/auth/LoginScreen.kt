@@ -37,7 +37,7 @@ import android.graphics.BitmapFactory
 @Composable
 fun LoginScreen(
     viewModel: AuthViewModel,
-    onLoginSuccess: (String) -> Unit, // Changed to pass role
+    onLoginSuccess: (com.attendance.attendanceapp.domain.model.User) -> Unit,
     onNavigateToRegister: () -> Unit,
     onNavigateToForgot: () -> Unit
 ) {
@@ -52,7 +52,7 @@ fun LoginScreen(
     LaunchedEffect(authState) {
         if (authState is AuthState.Authenticated) {
             val user = (authState as AuthState.Authenticated).user
-            onLoginSuccess(user.role.name)
+            onLoginSuccess(user)
             viewModel.resetState()
         }
     }
