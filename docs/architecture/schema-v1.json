@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "enums": {
+    "role": [
+      "admin",
+      "teacher",
+      "student"
+    ],
+    "accountStatus": [
+      "pending",
+      "active",
+      "inactive"
+    ],
+    "sessionStatus": [
+      "active",
+      "closed",
+      "expired"
+    ],
+    "attendanceStatus": [
+      "Present",
+      "Absent",
+      "Permission"
+    ],
+    "notificationType": [
+      "info",
+      "warning"
+    ]
+  },
+  "identity": {
+    "users": "id",
+    "students": "userId",
+    "teachers": "userId",
+    "departments": "id",
+    "courses": "id",
+    "schedules": "scheduleId",
+    "attendance_sessions": "sessionId",
+    "attendance_records": "id",
+    "notifications": "id"
+  },
+  "academics": {
+    "academicVersion": 1,
+    "timeZone": "UTC",
+    "dateRange": "[startsAt, endsAt)",
+    "audit": {
+      "createdByUid": "Firebase administrator UID",
+      "createdAt": "Firestore Timestamp",
+      "updatedByUid": "Firebase administrator UID",
+      "updatedAt": "Firestore Timestamp",
+      "statusChangedAt": "Firestore Timestamp"
+    },
+    "collections": {
+      "departments": {
+        "id": "document ID",
+        "fields": [
+          "code",
+          "name"
+        ],
+        "status": [
+          "active",
+          "archived"
+        ]
+      },
+      "courses": {
+        "id": "document ID",
+        "fields": [
+          "departmentId",
+          "code",
+          "name",
+          "credits",
+          "year",
+          "semester",
+          "sectionRequired"
+        ],
+        "status": [
+          "active",
+          "archived"
+        ]
+      },
+      "academic_years": {
+        "id": "document ID",
+        "fields": [
+          "code",
+          "name",
+          "startsOn",
+          "endsOn",
+          "startsAt",
+          "endsAt"
+        ],
+        "status": [
+          "active",
+          "archived"
+        ]
+      },
+      "semesters": {
+        "id": "document ID",
+        "fields": [
+          "code",
+          "name"
+        ],
+        "status": [
+          "active",
+          "archived"
+        ]
+      },
+      "academic_periods": {
+        "id": "document ID",
+        "fields": [
+          "yearId",
+          "semesterId",
+          "name",
+          "startsOn",
+          "endsOn",
+          "startsAt",
+          "endsAt"
+        ],
+        "status": [
+          "draft",
+          "active",
+          "closed",
+          "archived"
+        ]
+      },
+      "course_sections": {
+        "id": "document ID",
+        "fields": [
+          "departmentId",
+          "courseId",
+          "academicPeriodId",
+          "code",
+          "name",
+          "year",
+          "semester"
+        ],
+        "status": [
+          "active",
+          "archived"
+        ]
+      },
+      "student_course_enrollments": {
+        "id": "sha256(JSON([studentUid,courseId,academicPeriodId]))",
+        "fields": [
+          "studentUid",
+          "courseId",
+          "departmentId",
+          "academicPeriodId",
+          "sectionId",
+          "year",
+          "semester",
+          "note"
+        ],
+        "status": [
+          "active",
+          "withdrawn"
+        ]
+      },
+      "teacher_course_assignments": {
+        "id": "sha256(JSON([teacherUid,courseId,academicPeriodId,sectionId]))",
+        "fields": [
+          "teacherUid",
+          "courseId",
+          "departmentId",
+          "academicPeriodId",
+          "sectionId",
+          "year",
+          "semester",
+          "note"
+        ],
+        "status": [
+          "active",
+          "ended"
+        ]
+      }
+    },
+    "control": {
+      "activePeriodSlot": "academic_control/active_period",
+      "uniqueReservations": "academic_keys/{key}"
+    },
+    "optionalScheduleLinks": [
+      "academicPeriodId",
+      "sectionId"
+    ]
+  },
+  "studentManagement": {
+    "revisionField": "users.studentRevision (integer; legacy default 0)",
+    "actions": [
+      "approve",
+      "reject",
+      "activate",
+      "deactivate"
+    ],
+    "optionalUserFields": [
+      "lastStudentAction",
+      "approvedAt",
+      "approvedByUid",
+      "rejectedAt",
+      "rejectedByUid",
+      "activatedAt",
+      "activatedByUid",
+      "deactivatedAt",
+      "deactivatedByUid",
+      "statusChangedAt",
+      "updatedAt",
+      "updatedByUid"
+    ],
+    "rejectedStatus": "inactive",
+    "uniqueReservation": "registration_ids/{base64url(studentId)} => uid; historical identifiers remain reserved",
+    "email": "read-only; must match Firebase Auth",
+    "academicAssignment": "cohort on students; calendar year/semester/section through student_course_enrollments"
+  },
+  "attendanceReporting": {
+    "policyVersion": "attendance-v1-provisional",
+    "eligibilityAt": "session.startedAt",
+    "provisionalDenominator": [
+      "Present",
+      "Absent"
+    ],
+    "undefinedPercentage": null,
+    "roundingDecimalPlaces": 1,
+    "dashboardTimeZone": "UTC"
+  },
+  "attendanceRecording": {
+    "recordingVersion": 1,
+    "recordId": "sha256(UTF-8 JSON([sessionId,studentUid]))",
+    "recordFields": [
+      "recordingVersion",
+      "id",
+      "sessionId",
+      "studentUid",
+      "studentId",
+      "courseId",
+      "academicPeriodId",
+      "sectionId",
+      "enrollmentId",
+      "status",
+      "timestamp",
+      "method"
+    ],
+    "status": "Present",
+    "methods": [
+      "qr",
+      "manual"
+    ],
+    "sessionFields": [
+      "recordingVersion",
+      "attendanceCount",
+      "maxStudents"
+    ],
+    "privateCredentialPath": "attendance_credentials/{sessionId}",
+    "credentialVersion": 2,
+    "credentialLifetimeMillis": 45000,
+    "privateCredentialFields": [
+      "sessionId",
+      "version",
+      "generation",
+      "token",
+      "issuedAt",
+      "expiresAt"
+    ],
+    "privateCredentialOptionalFields": [
+      "legacyReceiptHash"
+    ],
+    "privateReceiptProofPath": "attendance_receipt_proofs/{recordId}",
+    "privateReceiptProofFields": [
+      "sessionId",
+      "studentUid",
+      "verifier"
+    ],
+    "privateProjectionPath": "attendance_projections/{sessionId}",
+    "privateProjectionFields": [
+      "version",
+      "sessionId",
+      "teacherUid",
+      "issuedAt",
+      "pairExpiresAt",
+      "expiresAt",
+      "state",
+      "verifier"
+    ],
+    "unlimitedCapacity": 0
+  },
+  "example": {
+    "student": {
+      "userId": "firebase-student",
+      "studentId": "UNI/100",
+      "departmentId": "computing",
+      "year": "1",
+      "semester": "1"
+    },
+    "teacher": {
+      "userId": "firebase-teacher",
+      "teacherId": "STAFF-100"
+    },
+    "schedule": {
+      "scheduleId": "schedule-1",
+      "courseId": "course-1",
+      "teacherId": "firebase-teacher",
+      "teacherUid": "firebase-teacher",
+      "departmentId": "computing",
+      "year": "1",
+      "semester": "1",
+      "dayOfWeek": "Monday",
+      "startTime": "08:00",
+      "endTime": "09:00"
+    },
+    "session": {
+      "lifecycleVersion": 1,
+      "sessionId": "session-1",
+      "scheduleId": "schedule-1",
+      "courseId": "course-1",
+      "teacherUid": "firebase-teacher",
+      "departmentId": "computing",
+      "year": "1",
+      "semester": "1",
+      "sectionId": null,
+      "academicPeriodId": null,
+      "date": 1700000000000,
+      "createdAt": 1700000000000,
+      "startedAt": 1700000000000,
+      "expiresAt": 1700000060000,
+      "status": "active",
+      "isActive": true,
+      "durationMinutes": 1,
+      "maxStudents": 0
+    },
+    "attendance": {
+      "id": "record-1",
+      "studentId": "firebase-student",
+      "studentUid": "firebase-student",
+      "sessionId": "session-1",
+      "status": "Present",
+      "timestamp": 1700000000000
+    },
+    "projection": {
+      "sessionStartedAt": 1700000000000,
+      "sessionExpiresAt": 1700000060000,
+      "credentialExpiresAt": 1700000045000,
+      "serverTime": 1700000000000
+    }
+  },
+  "teacherManagement": {
+    "identity": "users/{uid}.id == teachers/{uid}.userId == Auth UID",
+    "staffIdentifier": "teachers.teacherId; case-sensitive, immutable historical reservations",
+    "email": "lowercase at provisioning; read-only thereafter",
+    "revisionField": "users.teacherRevision; legacy default 0",
+    "provisioning": {
+      "path": "teacher_provisioning/{sha256(actorUid:requestId)}",
+      "states": [
+        "reserved",
+        "profiles_ready",
+        "complete"
+      ],
+      "uid": "teacher- + first48 hex of job hash",
+      "reservationPath": "teacher_identity_keys/{sha256(email:value or staff:value)}",
+      "partialAccountStatus": "inactive",
+      "externalAuthMutations": "outside Firestore transactions",
+      "completion": "active administrator session and department revalidated transactionally"
+    },
+    "invitation": "Firebase PASSWORD_RESET email; codes never returned by administrator API",
+    "historicalOwnership": "attendance_sessions.teacherUid never rewritten"
+  },
+  "scheduling": {
+    "scheduleVersion": 1,
+    "status": [
+      "active",
+      "cancelled",
+      "archived"
+    ],
+    "timezone": "institution_settings/default.timezone snapshot; default Africa/Addis_Ababa",
+    "recurrence": "weekly weekday, wall-clock start inclusive and end exclusive; no overnight spans",
+    "conflictLocks": "schedule_locks/calendar plus sorted weekday locks",
+    "bounds": "500 active schedules and 500 weekday candidates; fail closed beyond limits",
+    "history": "sessions retain immutable ownership and academic snapshots",
+    "revision": "integer optimistic profile revision"
+  },
+  "attendanceCorrections": {
+    "version": 1,
+    "record": "existing deterministic recordingVersion1 record only",
+    "auditPath": "attendance_corrections/{sha256(actorUid:requestId)}",
+    "fields": [
+      "recordId",
+      "sessionId",
+      "studentUid",
+      "previousStatus",
+      "newStatus",
+      "reason",
+      "actorUid",
+      "correctedAt",
+      "previousTimestamp",
+      "previousCorrectionId",
+      "previousRevision",
+      "fingerprint"
+    ],
+    "atomicity": "status, Present counter and append-only private audit written together",
+    "originalTimestamp": "retained",
+    "newAbsentRecordCreation": false
+  }
+}
