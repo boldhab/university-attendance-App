@@ -45,9 +45,9 @@ fun StudentDashboard(
     
     val currentUser by viewModel.currentUser.collectAsState()
     val todaySchedules by viewModel.todaySchedules.collectAsState()
-    val attendanceHistory by viewModel.attendanceHistory.collectAsState()
-    val overallAttendance by viewModel.overallAttendance.collectAsState()
-    val criticalCourses by viewModel.criticalCourses.collectAsState()
+    val reportState by viewModel.attendanceReport.collectAsState()
+    val report = (reportState as? AttendanceReportState.Ready)?.report
+    val attendanceHistory = report?.history.orEmpty()
     val courseNames by viewModel.courseNames.collectAsState()
     val studentName = currentUser?.name ?: "Student"
 
@@ -159,38 +159,6 @@ fun StudentDashboard(
 
             // Main Content
             Column(modifier = Modifier.padding(20.dp)) {
-                // Notifications for critical courses
-                if (criticalCourses.isNotEmpty()) {
-                    criticalCourses.forEach { report ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Attendance Alert",
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Red,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = "You have ${report.absences} absences in ${report.courseName}",
-                                        fontSize = 12.sp,
-                                        color = Color.Black.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Attendance Summary Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -198,11 +166,23 @@ fun StudentDashboard(
                     colors = CardDefaults.cardColors(containerColor = lightTeal)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
-                        Text(text = "Overall Attendance", color = schoolColor, fontSize = 14.sp)
+                        Text(text = "Overall attendance · provisional", color = schoolColor, fontSize = 14.sp)
+                        when (val state = reportState) {
+                            AttendanceReportState.Loading -> Text("Loading attendance…")
+                            is AttendanceReportState.Unavailable -> {
+                                Text(state.message)
+                                TextButton(onClick = viewModel.reportLoader::refresh) { Text("Retry") }
+                            }
+                            is AttendanceReportState.Ready -> {
+                                val totals = state.report.totals
+                                if (totals.incomplete) Text("Some historical attendance could not be verified.")
+                                if (totals.eligibleSessionCount == 0) Text("No verified finalized sessions.")
+                            }
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = String.format("%.1f%%", overallAttendance),
+                                text = report?.totals?.rateLabel ?: "—",
                                 fontSize = 36.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = schoolColor
@@ -274,20 +254,13 @@ fun StudentDashboard(
                 }
 
                 // Attendance List
-                if (attendanceHistory.isEmpty()) {
+                if (report != null && attendanceHistory.isEmpty()) {
                     Text(text = "No attendance records found", color = Color.Gray, fontSize = 14.sp)
                 } else {
-                    val allSessions by viewModel.allSessions.collectAsState()
-                    val studentSchedules by viewModel.studentSchedules.collectAsState()
-                    
                     attendanceHistory.take(5).forEach { record ->
                         val dateStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault()).format(Date(record.timestamp))
-                        
-                        // Resolve course name for the record
-                        val session = allSessions.find { it.id == record.sessionId }
-                        val schedule = studentSchedules.find { it.scheduleId == session?.scheduleId }
-                        val courseName = if (schedule != null) courseNames[schedule.courseId] ?: schedule.courseId else "Unknown Class"
-                        
+                        val courseName = record.courseName ?: "Historical session"
+
                         AttendanceLogItem(
                             courseName,
                             record.status.name,

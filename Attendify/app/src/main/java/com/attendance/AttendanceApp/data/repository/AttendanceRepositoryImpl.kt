@@ -10,7 +10,14 @@ import com.attendance.attendanceapp.data.remote.dto.SessionDto
 import com.attendance.attendanceapp.data.remote.dto.AttendanceDto
 import com.attendance.attendanceapp.domain.model.Attendance
 import com.attendance.attendanceapp.domain.model.Session
+import com.attendance.attendanceapp.data.remote.AttendanceBackendRejection
+import com.attendance.attendanceapp.data.remote.attendanceReport
+import com.attendance.attendanceapp.data.remote.callDemoBackend
+import com.attendance.attendanceapp.domain.model.AttendanceReportState
+import com.attendance.attendanceapp.domain.model.ReportFilter
 import com.attendance.attendanceapp.domain.repository.AttendanceRepository
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -28,6 +35,38 @@ class AttendanceRepositoryImpl(
     }
     
     private val repositoryScope = CoroutineScope(Dispatchers.IO + exceptionHandler)
+
+    override suspend fun readReport(filter: ReportFilter): AttendanceReportState {
+        val caller = FirebaseManager.currentUser
+            ?: return AttendanceReportState.Unavailable("Sign in to view attendance.")
+        return try {
+            val result = callDemoBackend("readAttendanceReport", caller, JSONObject()
+                .put("courseId", filter.courseId ?: JSONObject.NULL)
+                .put("periodId", filter.periodId ?: JSONObject.NULL)
+                .put("sessionId", filter.sessionId ?: JSONObject.NULL))
+            if (FirebaseManager.currentUser?.uid != caller.uid) {
+                AttendanceReportState.Unavailable("Your account changed. Reopen the report.")
+            } else AttendanceReportState.Ready(result.attendanceReport())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: AttendanceBackendRejection) {
+            val message = when (error.code) {
+                "authentication_required", "invalid_authentication" -> "Sign in again to view attendance."
+                "permission_denied", "profile_required", "report_scope_denied" -> "You cannot access this attendance report."
+                "report_scope_too_large" -> "Choose a narrower course or period to load this report."
+                "invalid_input" -> "Check the report filters."
+                else -> "The attendance report is unavailable. Try again."
+            }
+            AttendanceReportState.Unavailable(message)
+        } catch (_: com.google.firebase.FirebaseNetworkException) {
+            AttendanceReportState.Unavailable("Could not reach the attendance service. Check your connection.")
+        } catch (_: java.io.IOException) {
+            AttendanceReportState.Unavailable("Could not reach the attendance service. Check your connection.")
+        } catch (_: Exception) {
+            android.util.Log.w("AttendanceRepo", "Attendance report could not be loaded")
+            AttendanceReportState.Unavailable("The attendance report is unavailable. Try again.")
+        }
+    }
 
     override fun getAllSessions(): Flow<List<Session>> = channelFlow {
         // 1. Listen for sessions from Firestore in REAL-TIME

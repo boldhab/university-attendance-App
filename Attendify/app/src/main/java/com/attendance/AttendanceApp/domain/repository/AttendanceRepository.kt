@@ -2,10 +2,14 @@ package com.attendance.attendanceapp.domain.repository
 
 import com.attendance.attendanceapp.domain.model.Attendance
 import com.attendance.attendanceapp.domain.model.Session
+import com.attendance.attendanceapp.domain.model.AttendanceReportState
+import com.attendance.attendanceapp.domain.model.ReportFilter
 import kotlinx.coroutines.flow.Flow
 
 interface AttendanceRepository {
     
+    suspend fun readReport(filter: ReportFilter = ReportFilter()): AttendanceReportState
+
     // Sessions
     fun getAllSessions(): Flow<List<Session>>
     fun getSessionById(id: String): Flow<Session?>
