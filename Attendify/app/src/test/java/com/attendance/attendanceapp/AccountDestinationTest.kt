@@ -13,7 +13,8 @@ class AccountDestinationTest {
     fun onlyActiveAccountsReachRoleDashboards() {
         for (role in Role.entries) {
             val user = User("fixture", "Fixture", "fixture@example.test", role, UserStatus.active)
-            assertEquals("${role.name}_graph", user.accountDestination())
+            val expectedActive = if (role == Role.admin) Screen.AdminWebNotice.route else "${role.name}_graph"
+            assertEquals(expectedActive, user.accountDestination())
             assertEquals("pending_approval", user.copy(status = UserStatus.pending).accountDestination())
             assertEquals(Screen.Login.route, user.copy(status = UserStatus.inactive).accountDestination())
         }
