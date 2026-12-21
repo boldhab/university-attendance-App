@@ -5,7 +5,8 @@ data class Attendance(
     val studentId: String,
     val sessionId: String,
     val status: AttendanceStatus,
-    val timestamp: Long
+    val timestamp: Long,
+    val courseId: String? = null
 )
 
 enum class AttendanceStatus {
