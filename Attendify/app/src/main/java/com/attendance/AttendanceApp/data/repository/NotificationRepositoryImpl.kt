@@ -7,7 +7,6 @@ import com.attendance.attendanceapp.data.remote.demoDocuments
 import com.attendance.attendanceapp.data.remote.dto.NotificationDto
 import com.attendance.attendanceapp.data.mapper.toDomain
 import com.attendance.attendanceapp.data.mapper.toEntity
-import com.attendance.attendanceapp.data.mapper.toDto
 import com.attendance.attendanceapp.domain.model.Notification
 import com.attendance.attendanceapp.domain.repository.NotificationRepository
 import kotlinx.coroutines.flow.Flow
@@ -23,8 +22,6 @@ import kotlinx.coroutines.tasks.await
 class NotificationRepositoryImpl(
     private val notificationDao: NotificationDao
 ) : NotificationRepository {
-
-    private val repositoryScope = CoroutineScope(Dispatchers.IO)
     
     override fun getNotificationsByUser(userId: String, role: String): Flow<List<Notification>> = channelFlow {
         if (BuildConfig.EMULATOR_HOST.isNotEmpty()) {
@@ -46,17 +43,21 @@ class NotificationRepositoryImpl(
             FirebaseManager.notificationsCollection
                 .whereIn("userId", validUserIds)
                 .addSnapshotListener { snapshot, error ->
-                    if (error != null || snapshot == null) return@addSnapshotListener
+                    if (error != null || snapshot == null) {
+                        if (error != null) android.util.Log.w("NotificationRepo", "Failed to sync notifications", error)
+                        return@addSnapshotListener
+                    }
                     
-                    repositoryScope.launch {
-                        try {
-                            val dtos = snapshot.toObjects(com.attendance.attendanceapp.data.remote.dto.NotificationDto::class.java)
-                            dtos.forEach { dto ->
-                                notificationDao.insertNotification(dto.toDomain().toEntity())
-                            }
-                        } catch (e: Exception) {
-                            android.util.Log.e("NotificationRepo", "Failed to sync notifications", e)
-                        }
+                    launch(Dispatchers.IO) {
+                        val dtos = snapshot.toObjects(com.attendance.attendanceapp.data.remote.dto.NotificationDto::class.java)
+                        syncEntitiesToRoom(
+                            remoteItems = dtos,
+                            map = { it.toDomain().toEntity() },
+                            keySelector = { it.id },
+                            insertBatch = { notificationDao.insertAll(it) },
+                            onItemSkipped = { android.util.Log.w("NotificationRepo", "Skipping invalid notification") },
+                            onFailure = { e -> android.util.Log.e("NotificationRepo", "Failed to sync notifications", e) }
+                        )
                     }
                 }
         } else null
@@ -80,42 +81,15 @@ class NotificationRepositoryImpl(
     }
 
     override suspend fun insertNotification(notification: Notification) {
-        if (BuildConfig.EMULATOR_HOST.isNotEmpty()) return
-        val id = if (notification.id.isEmpty()) java.util.UUID.randomUUID().toString() else notification.id
-        val finalNotification = notification.copy(id = id)
-        
-        notificationDao.insertNotification(finalNotification.toEntity())
-        
-        try {
-            FirebaseManager.notificationsCollection.document(id)
-                .set(finalNotification.toDto())
-                .await()
-        } catch (e: Exception) {
-            android.util.Log.e("NotificationRepo", "Failed to upload notification", e)
-        }
+        error("Notification publishing requires the trusted notification service.")
     }
 
     override suspend fun markAsRead(id: String) {
-        if (BuildConfig.EMULATOR_HOST.isEmpty()) notificationDao.markAsRead(id)
-        try {
-            FirebaseManager.notificationsCollection.document(id)
-                .update("isRead", true).await()
-        } catch (e: Exception) { }
-    }
-
-    override suspend fun deleteNotification(id: String) {
-        if (BuildConfig.EMULATOR_HOST.isNotEmpty()) return
-        notificationDao.deleteNotificationById(id)
-        try {
-            FirebaseManager.notificationsCollection.document(id)
-                .delete().await()
-        } catch (e: Exception) { }
-    }
-
-    override suspend fun clearAll(userId: String) {
-        if (BuildConfig.EMULATOR_HOST.isNotEmpty()) return
-        notificationDao.deleteAllNotifications(userId)
-        // Note: For a true clearAll, we would need to delete all matching docs in Firestore too,
-        // but for safety we'll just let it be a local clear for now.
+        val uid = checkNotNull(FirebaseManager.currentUser?.uid) { "Sign in to manage notifications." }
+        val notification = FirebaseManager.notificationsCollection.document(id)
+        check(notification.get(com.google.firebase.firestore.Source.SERVER).await().getString("userId") == uid) {
+            "You can only mark your own notifications as read."
+        }
+        notification.update("isRead", true).await()
     }
 }

@@ -37,7 +37,9 @@ data class Schedule(
     val semester: String,
     val dayOfWeek: String,
     val startTime: String,
-    val endTime: String
+    val endTime: String,
+    val academicPeriodId: String? = null,
+    val sectionId: String? = null
 )
 
 data class Notification(
@@ -48,32 +50,4 @@ data class Notification(
     val type: String, // warning/info
     val isRead: Boolean,
     val createdAt: Long
-)
-
-data class CourseAttendanceReport(
-    val courseId: String,
-    val courseName: String,
-    val presentCount: Int,
-    val totalSessions: Int,
-    val percentage: Float,
-    val absences: Int
-)
-
-data class StudentReportItem(
-    val studentId: String,
-    val attendanceReferences: Set<String>,
-    val name: String,
-    val departmentId: String,
-    val semester: String,
-    val year: String,
-    val attendancePercentage: Float,
-    val presentCount: Int,
-    val totalSessions: Int
-)
-
-data class SessionStudentReport(
-    val studentId: String,
-    val name: String,
-    val status: AttendanceStatus,
-    val time: String = "--:--"
 )

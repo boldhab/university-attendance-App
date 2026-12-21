@@ -4,6 +4,8 @@ import com.attendance.attendanceapp.data.mapper.toDomain
 import com.attendance.attendanceapp.data.mapper.toDto
 import com.attendance.attendanceapp.data.mapper.toEntity
 import com.attendance.attendanceapp.data.remote.dto.AttendanceDto
+import com.attendance.attendanceapp.data.remote.dto.ScheduleDto
+import com.attendance.attendanceapp.data.remote.dto.TeacherDto
 import com.attendance.attendanceapp.domain.model.AttendanceStatus
 import com.attendance.attendanceapp.domain.model.Student
 import com.attendance.attendanceapp.domain.model.attendanceReferences
@@ -27,6 +29,26 @@ class AttendanceSchemaTest {
     fun invalidStatusAndMissingIdentityAreRejected() {
         assertThrows(IllegalArgumentException::class.java) { record.copy(status = "unknown").toDomain() }
         assertThrows(IllegalArgumentException::class.java) { record.copy(studentId = "").toDomain() }
+    }
+
+    @Test
+    fun explicitAttendanceUidMustAgreeWithCompatibilityField() {
+        assertEquals(record.toDomain(), record.copy(studentUid = "uid-1").toDomain())
+        assertThrows(IllegalArgumentException::class.java) {
+            record.copy(studentUid = "different-uid").toDomain()
+        }
+    }
+
+    @Test
+    fun scheduleAssignmentAndAcademicTeacherIdentifierStaySeparate() {
+        val teacher = TeacherDto(teacherId = "STAFF-1", userId = "teacher-uid")
+        val schedule = ScheduleDto(scheduleId = "schedule", teacherId = teacher.userId, teacherUid = teacher.userId)
+        assertEquals(teacher, teacher.toDomain().toEntity().toDomain().toDto())
+        assertEquals("teacher-uid", schedule.toDomain().teacherId)
+        assertEquals(schedule.toDomain(), schedule.copy(teacherUid = null).toDomain())
+        assertThrows(IllegalArgumentException::class.java) {
+            schedule.copy(teacherUid = teacher.teacherId).toDomain()
+        }
     }
 
     @Test

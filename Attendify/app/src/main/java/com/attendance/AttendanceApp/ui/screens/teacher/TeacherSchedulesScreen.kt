@@ -16,6 +16,7 @@ fun TeacherSchedulesScreen(
     viewModel: TeacherViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val scheduleError by viewModel.scheduleSyncError.collectAsState()
     val schedules by viewModel.schedulesWithDetails.collectAsState()
     val schoolColor = Color(0xFF006064)
 
@@ -30,7 +31,9 @@ fun TeacherSchedulesScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (schedules.isEmpty()) {
+            if (scheduleError != null) {
+                item { Text(scheduleError.orEmpty(), color = MaterialTheme.colorScheme.error) }
+            } else if (schedules.isEmpty()) {
                 item {
                     Text(text = "No schedules found", modifier = Modifier.padding(16.dp), color = Color.Gray)
                 }

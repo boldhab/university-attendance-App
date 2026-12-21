@@ -17,11 +17,19 @@ class App : Application() {
     }
 
     val userRepository: UserRepository by lazy {
-        UserRepositoryImpl(database.userDao(), database.studentDao(), database.teacherDao())
+        UserRepositoryImpl(
+            database.userDao(),
+            database.studentDao(),
+            database.teacherDao()
+        ) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                database.clearAllTables()
+            }
+        }
     }
 
     val attendanceRepository: AttendanceRepository by lazy {
-        AttendanceRepositoryImpl(database.attendanceDao(), database.sessionDao())
+        AttendanceRepositoryImpl()
     }
 
     val notificationRepository: com.attendance.attendanceapp.domain.repository.NotificationRepository by lazy {
