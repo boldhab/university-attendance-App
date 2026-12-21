@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.attendance.attendanceapp.domain.model.AttendanceMethod
+import com.attendance.attendanceapp.domain.model.AttendanceResult
+import com.attendance.attendanceapp.domain.model.isRetryable
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -49,7 +52,7 @@ fun QRScannerScreen(
 ) {
     val context = LocalContext.current
     val schoolColor = Color(0xFF006064)
-    val uiState by viewModel.uiState
+    val uiState by viewModel.uiState.collectAsState()
     var showManualEntry by remember { mutableStateOf(false) }
     var manualCode by remember { mutableStateOf("") }
     var isTorchOn by remember { mutableStateOf(false) }
@@ -64,40 +67,43 @@ fun QRScannerScreen(
         if (!hasCameraPermission) launcher.launch(Manifest.permission.CAMERA)
     }
 
-    // Single-trigger scan logic
-    var processingScan by remember { mutableStateOf(false) }
-    val onCodeScanned: (String) -> Unit = { code ->
-        if (!processingScan && uiState !is StudentUiState.Loading) {
-            processingScan = true
-            viewModel.markAttendance(code)
-        }
+    LaunchedEffect(Unit) {
+        viewModel.resetState()
+        viewModel.startScanning()
     }
 
-    // Feedback & Auto-close
-    val feedbackColor = when (uiState) {
-        is StudentUiState.Success -> Color.Green
-        is StudentUiState.Error -> Color.Red
-        is StudentUiState.Loading -> schoolColor
+    val submitting = uiState == AttendanceResult.Submitting
+    val confirmed = uiState is AttendanceResult.Confirmed || uiState is AttendanceResult.AlreadyRecorded
+    val feedback = when (val outcome = uiState) {
+        is AttendanceResult.Confirmed -> "Attendance confirmed."
+        is AttendanceResult.AlreadyRecorded -> "Your attendance was already recorded."
+        is AttendanceResult.Rejected -> outcome.message
+        is AttendanceResult.Authorization -> outcome.message
+        AttendanceResult.InvalidRequest -> "Use a current Attendify QR or enter its full code."
+        AttendanceResult.BackendUnavailable -> "The attendance service is temporarily unavailable."
+        AttendanceResult.NetworkFailure -> "Could not connect. Scan or enter the same code to retry."
+        AttendanceResult.ConfirmationUnavailable -> "Confirmation is unavailable. Scan or enter the same code to check or retry."
+        else -> null
+    }
+    val feedbackColor = when {
+        confirmed -> Color.Green
+        feedback != null -> Color.Red
+        submitting -> schoolColor
         else -> Color.White.copy(alpha = 0.5f)
     }
 
     LaunchedEffect(uiState) {
-        if (uiState is StudentUiState.Success) {
-            vibrate(context, 200)
-            onClose()
-        } else if (uiState is StudentUiState.Error) {
-            vibrate(context, 100)
-            processingScan = false // Allow retry on error
-        }
+        if (confirmed) vibrate(context, 200)
+        else if (uiState is AttendanceResult.Rejected) vibrate(context, 100)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         if (hasCameraPermission) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
-                uiState = uiState,
+                scanning = uiState == AttendanceResult.Scanning && !showManualEntry,
                 isTorchOn = isTorchOn,
-                onBarcodeScanned = onCodeScanned
+                onBarcodeScanned = { viewModel.markAttendance(it, AttendanceMethod.QR) }
             )
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -108,7 +114,7 @@ fun QRScannerScreen(
         // Overlay Frame
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(280.dp).border(3.dp, feedbackColor, RoundedCornerShape(24.dp)))
-            if (uiState is StudentUiState.Loading) {
+            if (submitting) {
                 Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(top = 320.dp)) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -137,12 +143,27 @@ fun QRScannerScreen(
             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = schoolColor, modifier = Modifier.size(32.dp))
             Spacer(modifier = Modifier.height(16.dp))
             Text("Point camera at the QR code", fontWeight = FontWeight.Bold)
-            if (uiState is StudentUiState.Error) {
-                Text((uiState as StudentUiState.Error).message, color = Color.Red, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            if (feedback != null) {
+                Text(feedback, color = if (confirmed) schoolColor else Color.Red, fontSize = 14.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(modifier = Modifier.height(32.dp))
-            OutlinedButton(onClick = { showManualEntry = true }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
-                Text("Enter Code Manually", color = Color.Black)
+            if (confirmed) {
+                Button(onClick = onClose) { Text("Done") }
+            } else {
+                if (uiState.isRetryable()) {
+                    TextButton(onClick = viewModel::retryAttendance) { Text("Retry confirmation") }
+                }
+                if (feedback != null) {
+                    TextButton(onClick = {
+                        viewModel.resetState()
+                        viewModel.startScanning()
+                    }) { Text("Scan again") }
+                }
+                OutlinedButton(
+                    enabled = !submitting, onClick = { showManualEntry = true },
+                    modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)
+                ) { Text("Enter code manually", color = Color.Black) }
             }
         }
 
@@ -150,8 +171,13 @@ fun QRScannerScreen(
             AlertDialog(
                 onDismissRequest = { showManualEntry = false },
                 title = { Text("Manual Entry") },
-                text = { OutlinedTextField(value = manualCode, onValueChange = { manualCode = it }, label = { Text("Session Code") }, singleLine = true) },
-                confirmButton = { Button(onClick = { onCodeScanned(manualCode); showManualEntry = false }) { Text("Submit") } },
+                text = { OutlinedTextField(value = manualCode, onValueChange = { manualCode = it.take(180) }, label = { Text("Full Attendify code") }, singleLine = true) },
+                confirmButton = { Button(enabled = !submitting && manualCode.isNotBlank(), onClick = {
+                    viewModel.resetState()
+                    viewModel.markAttendance(manualCode, AttendanceMethod.MANUAL)
+                    manualCode = ""
+                    showManualEntry = false
+                }) { Text("Submit") } },
                 dismissButton = { TextButton(onClick = { showManualEntry = false }) { Text("Cancel") } }
             )
         }
@@ -184,7 +210,7 @@ private fun vibrate(context: android.content.Context, duration: Long) {
 @Composable
 fun CameraPreview(
     modifier: Modifier,
-    uiState: StudentUiState,
+    scanning: Boolean,
     isTorchOn: Boolean,
     onBarcodeScanned: (String) -> Unit
 ) {
@@ -192,6 +218,8 @@ fun CameraPreview(
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    val scanningNow by rememberUpdatedState(scanning)
+    val latestCallback by rememberUpdatedState(onBarcodeScanned)
     
     LaunchedEffect(isTorchOn) {
         camera?.cameraControl?.enableTorch(isTorchOn)
@@ -209,11 +237,11 @@ fun CameraPreview(
                 
                 analysis.setAnalyzer(executor) { imageProxy ->
                     val mediaImage = imageProxy.image
-                    if (mediaImage != null && uiState !is StudentUiState.Loading) {
+                    if (mediaImage != null && scanningNow) {
                         val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                         scanner.process(image)
                             .addOnSuccessListener { barcodes ->
-                                barcodes.firstOrNull()?.rawValue?.let { onBarcodeScanned(it) }
+                                if (scanningNow) barcodes.firstOrNull()?.rawValue?.let(latestCallback)
                             }
                             .addOnCompleteListener { imageProxy.close() }
                     } else {
