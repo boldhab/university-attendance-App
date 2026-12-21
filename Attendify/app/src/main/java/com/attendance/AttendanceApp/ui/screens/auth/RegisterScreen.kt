@@ -1,31 +1,64 @@
 package com.attendance.attendanceapp.ui.screens.auth
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.ui.screens.common.AttendifyButton
+import com.attendance.attendanceapp.ui.screens.common.AttendifyFeedbackBanner
+import com.attendance.attendanceapp.ui.screens.common.AttendifySurface
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     viewModel: AuthViewModel,
@@ -38,7 +71,6 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    // Dropdown States
     var selectedYear by remember { mutableStateOf("") }
     var selectedDept by remember { mutableStateOf("") }
     var selectedSection by remember { mutableStateOf("") }
@@ -49,8 +81,14 @@ fun RegisterScreen(
     var sectionExpanded by remember { mutableStateOf(false) }
     var semesterExpanded by remember { mutableStateOf(false) }
 
+    var validationErrors by remember { mutableStateOf(RegisterValidationResult()) }
+
     val authState by viewModel.authState
+    val isLoading = authState is AuthState.Loading
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
 
     LaunchedEffect(authState) {
         if (authState is AuthState.Authenticated) {
@@ -61,8 +99,7 @@ fun RegisterScreen(
 
     val departments by viewModel.departments.collectAsState()
     val departmentsList = departments.map { it.name }
-    
-    // Mock Section Data (Could be fetched from repo too)
+
     val sectionsMap = mapOf(
         "Software Engineering" to listOf("Section 1", "Section 2", "Section 3"),
         "Civil" to listOf("Section A", "Section B"),
@@ -71,30 +108,59 @@ fun RegisterScreen(
 
     val scrollState = rememberScrollState()
 
+    val submitRegistration: () -> Unit = {
+        if (!isLoading) {
+            val result = AuthValidation.validateRegistration(
+                name = studentName,
+                studentId = studentId,
+                email = email,
+                password = password,
+                year = selectedYear,
+                department = selectedDept,
+                semester = selectedSemester
+            )
+            validationErrors = result
+            if (result.isValid) {
+                focusManager.clearFocus()
+                val semester = if (selectedSemester == "Semester 2") "2" else "1"
+                val deptId = departments.find { it.name == selectedDept }?.id ?: selectedDept
+                viewModel.signUp(
+                    name = studentName.trim(),
+                    email = email.trim(),
+                    password = password.trim(),
+                    studentId = studentId.trim(),
+                    departmentId = deptId,
+                    year = selectedYear,
+                    semester = semester
+                )
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(colors.surfaceVariant)
             .statusBarsPadding()
     ) {
-        // Back Button
         IconButton(
             onClick = onNavigateToLogin,
-            modifier = Modifier.padding(16.dp)
+            enabled = !isLoading,
+            modifier = Modifier.padding(spacing.medium)
         ) {
-            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Back")
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "Navigate back to login",
+                tint = colors.onSurface
+            )
         }
 
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-            color = Color.White
-        ) {
+        AttendifySurface {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.Start
             ) {
@@ -103,7 +169,7 @@ fun RegisterScreen(
                         context.assets.open("Attendify logo.png").use { inputStream ->
                             BitmapFactory.decodeStream(inputStream)
                         }
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         null
                     }
                 }
@@ -119,82 +185,134 @@ fun RegisterScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(spacing.small + spacing.extraSmall))
 
                 Text(
                     text = "Sign up",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = colors.onSurface
                 )
                 Text(
                     text = "Let's keep it quick, just a few steps and you're in",
-                    fontSize = 14.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(top = 2.dp)
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.extraSmall)
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
-                // Student Name
                 AuthTextField(
                     value = studentName,
-                    onValueChange = { studentName = it },
+                    onValueChange = {
+                        studentName = it
+                        if (validationErrors.nameError != null) {
+                            validationErrors = validationErrors.copy(nameError = null)
+                        }
+                    },
                     label = "Full Name",
                     placeholder = "Enter your full name",
-                    leadingIcon = Icons.Outlined.Person
+                    leadingIcon = Icons.Outlined.Person,
+                    isError = validationErrors.nameError != null,
+                    errorMessage = validationErrors.nameError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Student ID
                 AuthTextField(
                     value = studentId,
-                    onValueChange = { studentId = it },
+                    onValueChange = {
+                        studentId = it
+                        if (validationErrors.studentIdError != null) {
+                            validationErrors = validationErrors.copy(studentIdError = null)
+                        }
+                    },
                     label = "Student ID",
                     placeholder = "e.g. ETS0000/12",
-                    leadingIcon = Icons.Outlined.Badge
+                    leadingIcon = Icons.Outlined.Badge,
+                    isError = validationErrors.studentIdError != null,
+                    errorMessage = validationErrors.studentIdError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Email
                 AuthTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = {
+                        email = it
+                        if (validationErrors.emailError != null) {
+                            validationErrors = validationErrors.copy(emailError = null)
+                        }
+                    },
                     label = "E-mail Address",
                     placeholder = "Enter your email",
-                    leadingIcon = Icons.Outlined.Email
+                    leadingIcon = Icons.Outlined.Email,
+                    isError = validationErrors.emailError != null,
+                    errorMessage = validationErrors.emailError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Password
                 AuthTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        if (validationErrors.passwordError != null) {
+                            validationErrors = validationErrors.copy(passwordError = null)
+                        }
+                    },
                     label = "Password",
-                    placeholder = "Create a password",
+                    placeholder = "Create a password (min 6 characters)",
                     leadingIcon = Icons.Outlined.Lock,
                     isPassword = true,
                     passwordVisible = passwordVisible,
-                    onPasswordToggle = { passwordVisible = !passwordVisible }
+                    onPasswordToggle = { passwordVisible = !passwordVisible },
+                    isError = validationErrors.passwordError != null,
+                    errorMessage = validationErrors.passwordError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { focusManager.clearFocus() }
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
-                Divider(color = Color.LightGray.copy(alpha = 0.3f))
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
+                HorizontalDivider(color = colors.outlineVariant)
+                Spacer(modifier = Modifier.height(spacing.large))
 
-                // Academic Info Section
                 Text(
                     text = "Academic Information",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                    modifier = Modifier.padding(bottom = spacing.medium)
                 )
 
-                // Year Dropdown
                 AuthDropdownField(
                     label = "Year",
                     selectedOption = selectedYear,
@@ -203,13 +321,18 @@ fun RegisterScreen(
                     options = listOf("1", "2", "3", "4", "5"),
                     onOptionSelected = {
                         selectedYear = it
+                        if (validationErrors.yearError != null) {
+                            validationErrors = validationErrors.copy(yearError = null)
+                        }
                     },
-                    leadingIcon = Icons.Outlined.CalendarToday
+                    leadingIcon = Icons.Outlined.CalendarToday,
+                    isError = validationErrors.yearError != null,
+                    errorMessage = validationErrors.yearError,
+                    enabled = !isLoading
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Dept Dropdown
                 AuthDropdownField(
                     label = "Department",
                     selectedOption = selectedDept,
@@ -218,15 +341,21 @@ fun RegisterScreen(
                     options = departmentsList,
                     onOptionSelected = {
                         selectedDept = it
-                        selectedSection = "" // Reset Section
+                        selectedSection = ""
+                        if (validationErrors.departmentError != null) {
+                            validationErrors = validationErrors.copy(departmentError = null)
+                        }
                     },
-                    leadingIcon = Icons.Outlined.School
+                    leadingIcon = Icons.Outlined.School,
+                    isError = validationErrors.departmentError != null,
+                    errorMessage = validationErrors.departmentError,
+                    enabled = !isLoading
                 )
 
                 if (selectedDept.isNotEmpty()) {
                     val sections = sectionsMap[selectedDept] ?: emptyList()
                     if (sections.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(spacing.medium))
                         AuthDropdownField(
                             label = "Section",
                             selectedOption = selectedSection,
@@ -234,84 +363,76 @@ fun RegisterScreen(
                             onExpandedChange = { sectionExpanded = it },
                             options = sections,
                             onOptionSelected = { selectedSection = it },
-                            leadingIcon = Icons.Outlined.Groups
+                            leadingIcon = Icons.Outlined.Groups,
+                            enabled = !isLoading
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Semester Dropdown
+                Spacer(modifier = Modifier.height(spacing.medium))
+
                 AuthDropdownField(
                     label = "Semester",
                     selectedOption = selectedSemester,
                     expanded = semesterExpanded,
                     onExpandedChange = { semesterExpanded = it },
                     options = listOf("Semester 1", "Semester 2"),
-                    onOptionSelected = { selectedSemester = it },
-                    leadingIcon = Icons.Outlined.Event
+                    onOptionSelected = {
+                        selectedSemester = it
+                        if (validationErrors.semesterError != null) {
+                            validationErrors = validationErrors.copy(semesterError = null)
+                        }
+                    },
+                    leadingIcon = Icons.Outlined.Event,
+                    isError = validationErrors.semesterError != null,
+                    errorMessage = validationErrors.semesterError,
+                    enabled = !isLoading
                 )
 
                 if (authState is AuthState.Error) {
-                    Text(
-                        text = (authState as AuthState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp)
+                    Spacer(modifier = Modifier.height(spacing.medium))
+                    AttendifyFeedbackBanner(
+                        message = (authState as AuthState.Error).message,
+                        isError = true
                     )
                 }
 
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(spacing.extraLarge))
 
-                Button(
-                    onClick = {
-                        if (studentName.isNotBlank() && email.isNotBlank() && password.isNotBlank()) {
-                            val semester = if (selectedSemester == "Semester 2") "2" else "1"
-                            val deptId = departments.find { it.name == selectedDept }?.id ?: selectedDept
-                            
-                            viewModel.signUp(
-                                name = studentName.trim(),
-                                email = email.trim(),
-                                password = password.trim(),
-                                studentId = studentId.trim(),
-                                departmentId = deptId,
-                                year = selectedYear,
-                                semester = semester
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    enabled = authState !is AuthState.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF006064)),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    if (authState is AuthState.Loading) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                    } else {
-                        Text("Register", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                AttendifyButton(
+                    text = "Register",
+                    onClick = submitRegistration,
+                    enabled = !isLoading,
+                    isLoading = isLoading
+                )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 24.dp),
-                    horizontalArrangement = Arrangement.Center
+                        .padding(bottom = spacing.large),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Already have an account? ", color = Color.Gray)
+                    Text(
+                        text = "Already have an account? ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
                     Text(
                         text = "Login",
-                        color = Color(0xFF006064),
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onNavigateToLogin() }
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.primary,
+                        modifier = Modifier
+                            .clickable(
+                                enabled = !isLoading,
+                                role = Role.Button
+                            ) { onNavigateToLogin() }
+                            .padding(vertical = spacing.extraSmall)
                     )
                 }
             }
         }
     }
 }
-
-
