@@ -4,115 +4,203 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.attendance.attendanceapp.domain.model.AttendanceReportState
+import com.attendance.attendanceapp.ui.screens.common.AttendifyCard
+import com.attendance.attendanceapp.ui.screens.common.AttendifyEmptyState
+import com.attendance.attendanceapp.ui.screens.common.AttendifyFeedbackBanner
+import com.attendance.attendanceapp.ui.screens.common.AttendifyLoadingIndicator
 import com.attendance.attendanceapp.ui.screens.common.AttendifyTopBar
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentCourseSchedulesScreen(
     viewModel: StudentViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
     val scheduleError by viewModel.scheduleSyncError.collectAsState()
-    val schedules by viewModel.studentSchedules.collectAsState()
+    val weeklySchedule by viewModel.weeklySchedule.collectAsState()
     val courses by viewModel.studentCourses.collectAsState()
     val courseNames by viewModel.courseNames.collectAsState()
-    val schoolColor = Color(0xFF006064)
-    
-    var selectedTab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val departments by viewModel.departments.collectAsState()
+    val courseReportState by viewModel.courseReport.collectAsState()
+    val isAcademicLoading by viewModel.isAcademicLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+
+    val courseRates = remember(courseReportState) {
+        val report = (courseReportState as? AttendanceReportState.Ready)?.report
+        report?.rows
+            ?.mapNotNull { row -> row.courseId?.let { it to row.totals.rateLabel } }
+            ?.toMap()
+            .orEmpty()
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf("My Courses", "Weekly Schedule")
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Academic Info", onBackClick = onNavigateBack)
+        AttendifyTopBar(title = "Courses & Schedule", onBackClick = onNavigateBack)
 
-        scheduleError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+        scheduleError?.let { errorMsg ->
+            Column(modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)) {
+                AttendifyFeedbackBanner(message = errorMsg, isError = true)
+                TextButton(onClick = viewModel::refreshAll) {
+                    Text("Retry")
+                }
+            }
+        }
+
         TabRow(
             selectedTabIndex = selectedTab,
-            containerColor = Color.White,
-            contentColor = schoolColor
+            containerColor = colors.surface,
+            contentColor = colors.primary
         ) {
             tabs.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
-                    text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) }
+                    text = {
+                        Text(
+                            text = title,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 )
             }
         }
 
-        if (selectedTab == 0) {
-            // Courses List
-            if (courses.isEmpty()) {
-                EmptyStateView("No courses found for your program", schoolColor)
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(courses) { course ->
-                        ScheduleCard(
-                            title = course.name,
-                            time = "Year ${course.year}",
-                            room = "Semester ${course.semester}",
-                            schoolColor = schoolColor
-                        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refreshAll,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (selectedTab == 0) {
+                when {
+                    isAcademicLoading && courses.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AttendifyLoadingIndicator(message = "Loading enrolled courses…")
+                        }
+                    }
+                    courses.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AttendifyEmptyState(
+                                title = "No enrolled courses",
+                                message = "No courses were found for your current cohort or enrollment.",
+                                icon = Icons.Outlined.School
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(spacing.medium),
+                            verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                        ) {
+                            items(courses, key = { it.id }) { course ->
+                                val deptLabel = departments[course.departmentId] ?: course.departmentId
+                                val rateLabel = courseRates[course.id]
+                                ScheduleCard(
+                                    title = course.name,
+                                    subtitle = listOfNotNull(
+                                        deptLabel.takeIf { it.isNotBlank() },
+                                        "Year ${course.year}",
+                                        "Sem ${course.semester}"
+                                    ).joinToString(" · "),
+                                    trailingLabel = rateLabel ?: "Course",
+                                    badge = course.id
+                                )
+                            }
+                        }
                     }
                 }
-            }
-        } else {
-            // Weekly Schedule
-            if (schedules.isEmpty()) {
-                EmptyStateView("No schedules found for your program", schoolColor)
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Group by day of week
-                    val groupedSchedules = schedules.groupBy { it.dayOfWeek }
-                    val days = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-                    
-                    days.forEach { day ->
-                        val daySchedules = groupedSchedules[day]
-                        if (!daySchedules.isNullOrEmpty()) {
-                            item {
-                                Text(
-                                    text = day,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    color = schoolColor,
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
+                when {
+                    isAcademicLoading && weeklySchedule.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AttendifyLoadingIndicator(message = "Loading weekly schedule…")
+                        }
+                    }
+                    weeklySchedule.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AttendifyEmptyState(
+                                title = "No weekly schedule",
+                                message = "No class timetable entries are assigned for your program yet.",
+                                icon = Icons.Outlined.Event
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(spacing.medium),
+                            verticalArrangement = Arrangement.spacedBy(spacing.small)
+                        ) {
+                            weeklySchedule.forEach { group ->
+                                item(key = "header_${group.dayIndex}") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = spacing.small, bottom = spacing.extraSmall),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                                    ) {
+                                        Text(
+                                            text = group.dayName,
+                                            style = typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (group.isToday) colors.primary else colors.onBackground
+                                        )
+                                        if (group.isToday) {
+                                            Surface(
+                                                shape = MaterialTheme.shapes.small,
+                                                color = colors.primaryContainer
+                                            ) {
+                                                Text(
+                                                    text = "Today",
+                                                    style = typography.labelSmall,
+                                                    color = colors.onPrimaryContainer,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = spacing.small,
+                                                        vertical = 2.dp
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                items(group.schedules, key = { it.scheduleId }) { schedule ->
+                                    ScheduleCard(
+                                        title = courseNames[schedule.courseId] ?: schedule.courseId,
+                                        subtitle = listOfNotNull(
+                                            schedule.sectionId?.let { "Section $it" },
+                                            "Year ${schedule.year}",
+                                            "Sem ${schedule.semester}"
+                                        ).joinToString(" · "),
+                                        trailingLabel = "${schedule.startTime} - ${schedule.endTime}",
+                                        highlighted = group.isToday
+                                    )
+                                }
                             }
-                            items(daySchedules) { schedule ->
-                                ScheduleCard(
-                                    title = courseNames[schedule.courseId] ?: schedule.courseId,
-                                    time = "${schedule.startTime} - ${schedule.endTime}",
-                                    room = "Year ${schedule.year} - Sem ${schedule.semester}",
-                                    schoolColor = schoolColor
-                                )
-                            }
-                            item { Spacer(modifier = Modifier.height(8.dp)) }
                         }
                     }
                 }
@@ -122,38 +210,53 @@ fun StudentCourseSchedulesScreen(
 }
 
 @Composable
-fun EmptyStateView(message: String, color: Color) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(message, color = Color.Gray)
-        }
-    }
-}
+fun ScheduleCard(
+    title: String,
+    subtitle: String,
+    trailingLabel: String,
+    badge: String? = null,
+    highlighted: Boolean = false
+) {
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
 
-
-@Composable
-fun ScheduleCard(title: String, time: String, room: String, schoolColor: Color) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    AttendifyCard(
+        backgroundColor = if (highlighted) colors.primaryContainer.copy(alpha = 0.35f) else colors.surface
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = room, fontSize = 12.sp, color = Color.Gray)
+                if (!badge.isNullOrBlank()) {
+                    Text(
+                        text = badge,
+                        style = typography.labelSmall,
+                        color = colors.primary
+                    )
+                }
+                Text(
+                    text = title,
+                    style = typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface
+                )
+                Spacer(modifier = Modifier.height(spacing.extraSmall))
+                Text(
+                    text = subtitle,
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
             }
+            Spacer(modifier = Modifier.width(spacing.small))
             Text(
-                text = time,
+                text = trailingLabel,
+                style = typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = schoolColor
+                color = colors.primary
             )
         }
     }

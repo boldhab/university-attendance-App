@@ -4,26 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.attendance.attendanceapp.domain.model.User
 import com.attendance.attendanceapp.domain.model.Student
-import com.attendance.attendanceapp.ui.screens.auth.AuthTextField
+import com.attendance.attendanceapp.domain.model.User
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
 @Composable
 fun EditProfileScreen(
@@ -33,27 +28,31 @@ fun EditProfileScreen(
     departmentName: String? = null,
     onNavigateBack: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    
-    // Pre-fill data when user or student changes
-    LaunchedEffect(user, student) {
-        if (user != null) {
-            name = user.name
-        }
-    }
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
 
+    var name by remember { mutableStateOf(user?.name ?: "") }
     var email by remember { mutableStateOf(user?.email ?: "") }
+    var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    
+    var localValidationError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(user) {
+        if (user != null) {
+            name = user.name
+            email = user.email
+        }
+    }
+
     val uiState by viewModel.uiState
-    val schoolColor = Color(0xFF006064)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(colors.background)
             .statusBarsPadding()
     ) {
         AttendifyTopBar(title = "Edit Profile", onBackClick = onNavigateBack)
@@ -61,78 +60,88 @@ fun EditProfileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp)
+                .padding(spacing.large)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Profile Picture Section
             Box(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(96.dp)
                     .clip(CircleShape)
-                    .background(schoolColor.copy(alpha = 0.1f)),
+                    .background(colors.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = name.take(1).uppercase(),
-                    fontSize = 40.sp,
+                    text = name.take(1).ifBlank { "U" }.uppercase(),
+                    style = typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = schoolColor
+                    color = colors.onPrimaryContainer
                 )
             }
-            
-            Spacer(modifier = Modifier.height(24.dp))
 
-            // Personal Info Section
+            Spacer(modifier = Modifier.height(spacing.large))
+
             Text(
                 text = "Personal Information",
                 modifier = Modifier.fillMaxWidth(),
-                fontSize = 18.sp,
+                style = typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.Black
+                color = colors.onBackground
             )
-            
-            Spacer(modifier = Modifier.height(16.dp))
+
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                    name = it.take(120)
+                    localValidationError = null
+                },
                 label = { Text("Full Name") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {},
                 label = { Text("Email Address") },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = false, 
-                shape = RoundedCornerShape(12.dp),
-                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    disabledTextColor = Color.Black,
-                    disabledBorderColor = Color.LightGray,
-                    disabledLabelColor = Color.Gray,
-                    disabledLeadingIconColor = Color.Gray
-                )
+                enabled = false,
+                shape = MaterialTheme.shapes.medium,
+                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) }
             )
 
             if (student != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(modifier = Modifier.height(spacing.medium))
+
+                OutlinedTextField(
+                    value = student.studentId,
+                    onValueChange = {},
+                    label = { Text("Student ID") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
+                    shape = MaterialTheme.shapes.medium,
+                    leadingIcon = { Icon(Icons.Outlined.Badge, contentDescription = null) }
+                )
+
+                Spacer(modifier = Modifier.height(spacing.medium))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                ) {
                     OutlinedTextField(
                         value = student.year,
                         onValueChange = {},
                         label = { Text("Year") },
                         modifier = Modifier.weight(1f),
                         enabled = false,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(disabledTextColor = Color.Black, disabledBorderColor = Color.LightGray)
+                        shape = MaterialTheme.shapes.medium
                     )
                     OutlinedTextField(
                         value = student.semester,
@@ -140,12 +149,11 @@ fun EditProfileScreen(
                         label = { Text("Semester") },
                         modifier = Modifier.weight(1f),
                         enabled = false,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(disabledTextColor = Color.Black, disabledBorderColor = Color.LightGray)
+                        shape = MaterialTheme.shapes.medium
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
                 OutlinedTextField(
                     value = departmentName ?: student.departmentId ?: "Not Assigned",
@@ -153,144 +161,162 @@ fun EditProfileScreen(
                     label = { Text("Department") },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = false,
-                    shape = RoundedCornerShape(12.dp),
-                    leadingIcon = { Icon(Icons.Outlined.Business, contentDescription = null) },
-                    colors = OutlinedTextFieldDefaults.colors(disabledTextColor = Color.Black, disabledBorderColor = Color.LightGray)
+                    shape = MaterialTheme.shapes.medium,
+                    leadingIcon = { Icon(Icons.Outlined.Business, contentDescription = null) }
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(schoolColor.copy(alpha = 0.05f))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Spacer(modifier = Modifier.height(spacing.small))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = colors.primaryContainer.copy(alpha = 0.45f)
                 ) {
-                    Icon(
-                        Icons.Outlined.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = schoolColor
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Academic data is managed by Admin/Teacher. Please contact them for any changes.",
-                        fontSize = 12.sp,
-                        color = schoolColor.copy(alpha = 0.8f),
-                        lineHeight = 16.sp
-                    )
+                    Row(
+                        modifier = Modifier.padding(spacing.medium),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.primary
+                        )
+                        Spacer(modifier = Modifier.width(spacing.small))
+                        Text(
+                            text = "Academic fields are read-only and managed by Admin/Teacher.",
+                            style = typography.bodySmall,
+                            color = colors.onSurface
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(spacing.large))
 
-            // Security Section
             Text(
                 text = "Security",
                 modifier = Modifier.fillMaxWidth(),
-                fontSize = 18.sp,
+                style = typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.Black
+                color = colors.onBackground
             )
-            
-            Spacer(modifier = Modifier.height(16.dp))
 
-            var currentPassword by remember { mutableStateOf("") }
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             OutlinedTextField(
                 value = currentPassword,
-                onValueChange = { currentPassword = it },
+                onValueChange = {
+                    currentPassword = it
+                    localValidationError = null
+                },
                 label = { Text("Existing Password") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-                placeholder = { Text("Enter current password to make changes") }
+                placeholder = { Text("Required only when changing password") }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             OutlinedTextField(
                 value = newPassword,
-                onValueChange = { newPassword = it },
+                onValueChange = {
+                    newPassword = it
+                    localValidationError = null
+                },
                 label = { Text("New Password") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = null
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
                         )
                     }
                 }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             OutlinedTextField(
                 value = confirmPassword,
-                onValueChange = { confirmPassword = it },
+                onValueChange = {
+                    confirmPassword = it
+                    localValidationError = null
+                },
                 label = { Text("Confirm New Password") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) }
             )
 
-            if (uiState is ProfileUiState.Error) {
-                Text(
-                    text = (uiState as ProfileUiState.Error).message,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+            Spacer(modifier = Modifier.height(spacing.medium))
+
+            localValidationError?.let { errorMsg ->
+                AttendifyFeedbackBanner(message = errorMsg, isError = true)
+                Spacer(modifier = Modifier.height(spacing.small))
             }
 
-            if (uiState is ProfileUiState.Success) {
-                Text(
-                    text = (uiState as ProfileUiState.Success).message,
-                    color = Color(0xFF2E7D32),
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+            when (val state = uiState) {
+                is ProfileUiState.Error -> {
+                    AttendifyFeedbackBanner(message = state.message, isError = true)
+                    Spacer(modifier = Modifier.height(spacing.small))
+                }
+                is ProfileUiState.Success -> {
+                    AttendifyFeedbackBanner(message = state.message, isError = false)
+                    Spacer(modifier = Modifier.height(spacing.small))
+                }
+                else -> Unit
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
-            Button(
+            val trimmedName = name.trim()
+            val nameChanged = user != null && trimmedName != user.name
+            val passwordChanged = newPassword.isNotBlank() || confirmPassword.isNotBlank()
+
+            AttendifyButton(
+                text = "Save Changes",
+                isLoading = uiState is ProfileUiState.Loading,
+                enabled = (nameChanged || passwordChanged) && uiState !is ProfileUiState.Loading,
                 onClick = {
-                    if (currentPassword.isBlank() && (name != user?.name || newPassword.isNotBlank())) {
-                        // Error: Password required
-                        return@Button
+                    localValidationError = null
+                    if (nameChanged && trimmedName.isEmpty()) {
+                        localValidationError = "Full name cannot be empty."
+                        return@AttendifyButton
                     }
-
-                    if (name != user?.name) {
-                        user?.let { viewModel.updateProfile(it.copy(name = name)) }
-                    }
-                    if (newPassword.isNotBlank()) {
-                        if (newPassword == confirmPassword) {
-                            viewModel.changePassword(currentPassword, newPassword)
-                        } else {
-                            // Show error
+                    if (passwordChanged) {
+                        if (currentPassword.isBlank()) {
+                            localValidationError = "Enter your existing password to change your password."
+                            return@AttendifyButton
+                        }
+                        if (newPassword.length < 6) {
+                            localValidationError = "New password must be at least 6 characters."
+                            return@AttendifyButton
+                        }
+                        if (newPassword != confirmPassword) {
+                            localValidationError = "New password and confirmation do not match."
+                            return@AttendifyButton
                         }
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = schoolColor),
-                shape = RoundedCornerShape(16.dp),
-                enabled = uiState !is ProfileUiState.Loading
-            ) {
-                if (uiState is ProfileUiState.Loading) {
-                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                } else {
-                    Text("Save Changes", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+                    if (nameChanged) {
+                        user?.let { viewModel.updateProfile(it.copy(name = trimmedName)) }
+                    }
+                    if (passwordChanged) {
+                        viewModel.changePassword(currentPassword, newPassword)
+                    }
                 }
-            }
+            )
         }
     }
 }
