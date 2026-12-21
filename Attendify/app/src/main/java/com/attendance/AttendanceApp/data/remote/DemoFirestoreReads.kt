@@ -44,3 +44,31 @@ internal fun <T : Any> Query.demoDocuments(decode: (DocumentSnapshot) -> T?): Fl
             FirebaseManager.auth.removeAuthStateListener(authListener)
         }
     }
+
+internal fun <T : Any> com.google.firebase.firestore.DocumentReference.demoDocument(
+    decode: (DocumentSnapshot) -> T?
+): Flow<T?> = callbackFlow {
+    val uid = FirebaseManager.currentUser?.uid
+    if (uid == null) {
+        trySend(null)
+        close()
+        return@callbackFlow
+    }
+    val authListener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { auth ->
+        if (auth.currentUser?.uid != uid) {
+            trySend(null)
+            close()
+        }
+    }
+    FirebaseManager.auth.addAuthStateListener(authListener)
+    val listener = addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+        if (error != null || FirebaseManager.currentUser?.uid != uid) trySend(null)
+        else if (snapshot != null && !snapshot.metadata.isFromCache) {
+            trySend(runCatching { decode(snapshot) }.getOrNull())
+        }
+    }
+    awaitClose {
+        listener.remove()
+        FirebaseManager.auth.removeAuthStateListener(authListener)
+    }
+}
