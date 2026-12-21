@@ -14,6 +14,9 @@ interface ScheduleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSchedule(schedule: ScheduleEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(schedules: List<ScheduleEntity>)
+
     @Update
     suspend fun updateSchedule(schedule: ScheduleEntity)
 

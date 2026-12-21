@@ -15,6 +15,9 @@ interface StudentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStudent(student: StudentEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(students: List<StudentEntity>)
+
     @Update
     suspend fun updateStudent(student: StudentEntity)
 
