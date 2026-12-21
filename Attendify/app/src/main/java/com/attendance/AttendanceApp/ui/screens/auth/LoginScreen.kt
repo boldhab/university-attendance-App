@@ -1,53 +1,89 @@
 package com.attendance.attendanceapp.ui.screens.auth
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.domain.model.User
+import com.attendance.attendanceapp.ui.screens.common.AttendifyButton
+import com.attendance.attendanceapp.ui.screens.common.AttendifyFeedbackBanner
+import com.attendance.attendanceapp.ui.screens.common.AttendifySurface
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
 @Composable
 fun LoginScreen(
     viewModel: AuthViewModel,
-    onLoginSuccess: (com.attendance.attendanceapp.domain.model.User) -> Unit,
+    onLoginSuccess: (User) -> Unit,
     onNavigateToRegister: () -> Unit,
-    onNavigateToForgot: () -> Unit
+    onNavigateToForgot: () -> Unit,
+    accountNotice: String? = null
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(false) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
 
     val authState by viewModel.authState
+    val isLoading = authState is AuthState.Loading
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+
+    val submitLogin: () -> Unit = {
+        if (!isLoading) {
+            val validation = AuthValidation.validateLogin(email, password)
+            emailError = validation.emailError
+            passwordError = validation.passwordError
+            if (validation.isValid) {
+                focusManager.clearFocus()
+                viewModel.login(email.trim(), password.trim())
+            }
+        }
+    }
 
     LaunchedEffect(authState) {
         if (authState is AuthState.Authenticated) {
@@ -60,36 +96,34 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(colors.surfaceVariant)
             .statusBarsPadding()
     ) {
-        // Back Button
-        IconButton(
-            onClick = { /* Handle back */ },
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Back")
-        }
+        Spacer(modifier = Modifier.height(spacing.extraLarge))
 
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-            color = Color.White
-        ) {
+        AttendifySurface {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.Start
             ) {
+                if (!accountNotice.isNullOrBlank()) {
+                    AttendifyFeedbackBanner(
+                        message = accountNotice,
+                        isError = true,
+                        modifier = Modifier.padding(bottom = spacing.medium)
+                    )
+                }
+
                 val logoBitmap = remember {
                     try {
                         context.assets.open("Attendify logo.png").use { inputStream ->
                             BitmapFactory.decodeStream(inputStream)
                         }
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         null
                     }
                 }
@@ -104,111 +138,152 @@ fun LoginScreen(
                         contentScale = ContentScale.Fit
                     )
                 }
-                
-                Spacer(modifier = Modifier.height(12.dp))
+
+                Spacer(modifier = Modifier.height(spacing.small + spacing.extraSmall))
 
                 Text(
                     text = "Login",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = colors.onSurface
                 )
                 Text(
                     text = "Please login to your account",
-                    fontSize = 14.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(top = 2.dp)
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.extraSmall)
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
-                // Email Field
                 AuthTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = {
+                        email = it
+                        if (emailError != null) emailError = null
+                    },
                     label = "E-mail Address",
                     placeholder = "Enter your email",
-                    leadingIcon = Icons.Outlined.Email
+                    leadingIcon = Icons.Outlined.Email,
+                    isError = emailError != null,
+                    errorMessage = emailError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Password Field
                 AuthTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        if (passwordError != null) passwordError = null
+                    },
                     label = "Password",
                     placeholder = "Enter your password",
                     leadingIcon = Icons.Outlined.Lock,
                     isPassword = true,
                     passwordVisible = passwordVisible,
-                    onPasswordToggle = { passwordVisible = !passwordVisible }
+                    onPasswordToggle = { passwordVisible = !passwordVisible },
+                    isError = passwordError != null,
+                    errorMessage = passwordError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { submitLogin() }
+                    )
                 )
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp),
+                        .padding(top = spacing.small),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clickable(
+                                enabled = !isLoading,
+                                role = Role.Checkbox
+                            ) { rememberMe = !rememberMe }
+                    ) {
                         Checkbox(
                             checked = rememberMe,
-                            onCheckedChange = { rememberMe = it },
-                            colors = CheckboxDefaults.colors(checkedColor = Color.Black)
+                            onCheckedChange = if (isLoading) null else { checked -> rememberMe = checked },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = colors.primary,
+                                checkmarkColor = colors.onPrimary
+                            )
                         )
-                        Text(text = "Remember me", fontSize = 14.sp, color = Color.Gray)
+                        Text(
+                            text = "Remember me",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
+                        )
                     }
                     Text(
                         text = "Forgot password?",
-                        fontSize = 14.sp,
-                        color = Color(0xFF006064),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { onNavigateToForgot() }
+                        modifier = Modifier
+                            .clickable(
+                                enabled = !isLoading,
+                                role = Role.Button
+                            ) { onNavigateToForgot() }
+                            .padding(vertical = spacing.small)
                     )
                 }
 
                 if (authState is AuthState.Error) {
-                    Text(
-                        text = (authState as AuthState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp)
+                    Spacer(modifier = Modifier.height(spacing.small))
+                    AttendifyFeedbackBanner(
+                        message = (authState as AuthState.Error).message,
+                        isError = true
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
-                Button(
-                    onClick = {
-                        if (email.isNotBlank() && password.isNotBlank()) {
-                            viewModel.login(email.trim(), password.trim())
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    enabled = authState !is AuthState.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF006064)), // School brand color
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    if (authState is AuthState.Loading) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                    } else {
-                        Text("Login", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                AttendifyButton(
+                    text = "Login",
+                    onClick = submitLogin,
+                    enabled = !isLoading,
+                    isLoading = isLoading
+                )
+
+                Spacer(modifier = Modifier.height(spacing.large))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Don't have account? ", color = Color.Gray)
+                    Text(
+                        text = "Don't have an account? ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
                     Text(
                         text = "Sign up",
-                        color = Color(0xFF006064),
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onNavigateToRegister() }
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.primary,
+                        modifier = Modifier
+                            .clickable(
+                                enabled = !isLoading,
+                                role = Role.Button
+                            ) { onNavigateToRegister() }
+                            .padding(vertical = spacing.extraSmall)
                     )
                 }
             }
