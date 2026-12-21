@@ -12,7 +12,7 @@ interface UserRepository {
     suspend fun insertUser(user: User): String
     suspend fun updateUser(user: User)
     suspend fun approveStudent(user: User)
-    suspend fun deleteUser(id: String)
+    suspend fun deactivateAccount(user: User)
     fun getAllStudentProfiles(): Flow<List<Student>>
     fun getStudentByUserId(userId: String): Flow<Student?>
     fun getTeacherByUserId(userId: String): Flow<com.attendance.attendanceapp.domain.model.Teacher?>
@@ -20,6 +20,7 @@ interface UserRepository {
     suspend fun updateTeacher(teacher: com.attendance.attendanceapp.domain.model.Teacher)
 
     // Auth methods
+    fun observeAuthUid(): Flow<String?>
     suspend fun signIn(email: String, password: String): Result<User>
     suspend fun signUp(user: User, password: String, student: Student? = null): Result<User>
     suspend fun signOut()
