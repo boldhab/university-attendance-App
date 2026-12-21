@@ -23,4 +23,15 @@ function initFirebaseAdmin({ seed = false } = {}) {
   return { admin, db: admin.firestore(app), auth: admin.auth(app), projectId };
 }
 
-module.exports = { initFirebaseAdmin };
+async function listAllAuthUsers(auth) {
+  const users = [];
+  let pageToken;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    users.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return users;
+}
+
+module.exports = { initFirebaseAdmin, listAllAuthUsers };
