@@ -1,0 +1,17 @@
+{
+  "name": "attendify-projector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "eslint --no-config-lookup --config eslint.config.mjs . --max-warnings=0",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0"
+  }
+}

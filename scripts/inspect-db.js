@@ -9,8 +9,9 @@
  *   and Auth <-> Firestore mismatches.
  */
 
-const { initFirebaseAdmin } = require('./firebase-admin');
-const { attendanceFindings } = require('./schema');
+const { initFirebaseAdmin, listAllAuthUsers } = require('./firebase-admin');
+const { academicFindings, attendanceFindings, recordingFindings } = require('./schema');
+const { planLegacyIdentities } = require('./legacy-identity-plan');
 
 const COLLECTIONS = [
   'users',
@@ -18,6 +19,13 @@ const COLLECTIONS = [
   'teachers',
   'departments',
   'courses',
+  'academic_years',
+  'semesters',
+  'academic_periods',
+  'course_sections',
+  'student_course_enrollments',
+  'teacher_course_assignments',
+  'academic_control',
   'schedules',
   'attendance_sessions',
   'attendance_records',
@@ -27,11 +35,11 @@ const COLLECTIONS = [
 const REQUIRED_FIELDS = {
   users: ['id', 'name', 'email', 'role', 'status'],
   students: ['studentId', 'userId', 'year', 'semester'],
-  teachers: ['teacherId', 'userId', 'specialization'],
+  teachers: ['userId', 'specialization'],
   departments: ['id', 'name'],
   courses: ['id', 'name', 'departmentId', 'year', 'semester'],
   schedules: ['scheduleId', 'courseId', 'teacherId', 'departmentId', 'year', 'semester', 'dayOfWeek', 'startTime', 'endTime'],
-  attendance_sessions: ['sessionId', 'scheduleId', 'qrCode', 'date', 'isActive', 'durationMinutes'],
+  attendance_sessions: ['sessionId', 'scheduleId', 'date', 'isActive', 'durationMinutes'],
   attendance_records: ['id', 'studentId', 'sessionId', 'status', 'timestamp'],
   notifications: ['id', 'userId', 'title', 'message', 'type', 'isRead', 'createdAt'],
 };
@@ -59,17 +67,6 @@ function getValueType(val) {
   return typeof val;
 }
 
-async function listAllAuthUsers(auth) {
-  const users = [];
-  let nextPageToken;
-  do {
-    const result = await auth.listUsers(1000, nextPageToken);
-    users.push(...result.users);
-    nextPageToken = result.pageToken;
-  } while (nextPageToken);
-  return users;
-}
-
 async function main() {
   const { db, auth, projectId } = initFirebaseAdmin();
   console.log(`\n=== Attendify Read-Only Database Inspection ===`);
@@ -80,7 +77,7 @@ async function main() {
 
   for (const colName of COLLECTIONS) {
     const snapshot = await db.collection(colName).get();
-    const docs = snapshot.docs.map((doc) => ({ _docId: doc.id, ...doc.data() }));
+    const docs = snapshot.docs.map((doc) => ({ ...doc.data(), _docId: doc.id }));
     data[colName] = docs;
 
     const schema = {};
@@ -207,9 +204,27 @@ async function main() {
       console.log(`  - users/${user._docId}: invalid identity, role or status`);
     }
   }
-  if (findings.length === 0 && issues.length === 0) console.log('  None found.');
+  const credentialRows = await db.collection('attendance_credentials').get();
+  const sessionExpiry = new Map(data.attendance_sessions.map(row => [row._docId, row.expiresAt]));
+  const credentials = new Map(credentialRows.docs.map(doc => {
+    const { sessionId, version, token, generation, issuedAt, expiresAt, legacyReceiptHash } = doc.data();
+    const rotationValid = version === 2 && Number.isInteger(generation) && generation > 0 &&
+      generation <= 2_147_483_647 && Number.isSafeInteger(issuedAt) && Number.isSafeInteger(expiresAt) &&
+      issuedAt > 0 && expiresAt > issuedAt && expiresAt - issuedAt <= 45_000 && expiresAt <= sessionExpiry.get(doc.id) &&
+      (legacyReceiptHash === undefined || (typeof legacyReceiptHash === 'string' && /^[0-9a-f]{64}$/.test(legacyReceiptHash)));
+    return [doc.id, sessionId === doc.id && typeof token === 'string' &&
+      /^[A-Za-z0-9_-]{32}$/.test(token) && (version === 1 || rotationValid)];
+  }));
+  const academics = [...academicFindings(data), ...recordingFindings(data, credentials)];
+  for (const { collection, id, issue } of academics) {
+    issues.push(`${collection}/${id}: ${issue}`);
+    console.log(`  - ${collection}/${id}: ${issue}`);
+  }
+  const plan = planLegacyIdentities(data, authUids);
+  for (const { collection, id, issue } of plan.findings) console.log(`  - ${collection}/${id}: ${issue}`);
+  if (findings.length === 0 && plan.findings.length === 0 && issues.length === 0) console.log('  None found.');
   if (process.argv.includes('--validate') &&
-      (missingCount || issues.length || findings.some(f => f.issue !== 'legacy university identifier'))) {
+      (missingCount || issues.length || plan.findings.length || findings.some(f => f.issue !== 'legacy university identifier'))) {
     process.exitCode = 1;
   }
 
