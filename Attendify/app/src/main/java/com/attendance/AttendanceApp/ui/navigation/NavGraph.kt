@@ -454,13 +454,16 @@ fun NavGraph(navController: NavHostController) {
             // STUDENT DASHBOARD
 
             composable(Screen.StudentDashboard.route) { entry ->
+                val parent = remember(entry) {
+                    navController.getBackStackEntry(Screen.StudentGraph.route)
+                }
 
                 if (factory != null && notificationViewModel != null) {
 
                     val vm:
                         com.attendance.attendanceapp.ui.screens.student.StudentViewModel =
                         viewModel(
-                            viewModelStoreOwner = entry,
+                            viewModelStoreOwner = parent,
                             factory = factory
                         )
 
@@ -833,9 +836,14 @@ fun NavGraph(navController: NavHostController) {
                     viewModel(factory = factory)
 
                 val user by pVm.currentUser.collectAsState()
+                val student by pVm.studentProfile.collectAsState()
+                val depts by pVm.departments.collectAsState()
+                val deptName = depts.find { it.id == student?.departmentId }?.name
 
                 ProfileScreen(
                     user = user,
+                    student = student,
+                    departmentName = deptName,
 
                     onEditProfile = {
                         navController.navigate(Screen.EditProfile.route)
