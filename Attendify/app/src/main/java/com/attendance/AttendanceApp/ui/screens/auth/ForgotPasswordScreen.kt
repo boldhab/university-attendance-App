@@ -1,24 +1,44 @@
 package com.attendance.attendanceapp.ui.screens.auth
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.Help
+import com.attendance.attendanceapp.ui.screens.common.AttendifyButton
+import com.attendance.attendanceapp.ui.screens.common.AttendifyFeedbackBanner
+import com.attendance.attendanceapp.ui.screens.common.AttendifySurface
+import com.attendance.attendanceapp.ui.screens.common.AttendifyTopBar
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
 @Composable
 fun ForgotPasswordScreen(
@@ -26,9 +46,13 @@ fun ForgotPasswordScreen(
     onNavigateBack: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
+    var emailError by remember { mutableStateOf<String?>(null) }
+
     val authState by viewModel.authState
-    val context = LocalContext.current
-    var successMessage by remember { mutableStateOf<String?>(null) }
+    val isLoading = authState is AuthState.Loading
+    val focusManager = LocalFocusManager.current
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
 
     DisposableEffect(Unit) {
         onDispose {
@@ -36,125 +60,112 @@ fun ForgotPasswordScreen(
         }
     }
 
+    val submitReset: () -> Unit = {
+        if (!isLoading) {
+            val validationError = AuthValidation.validateEmail(email)
+            emailError = validationError
+            if (validationError == null) {
+                focusManager.clearFocus()
+                viewModel.sendPasswordResetEmail(email.trim())
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(colors.surfaceVariant)
             .statusBarsPadding()
     ) {
-        // Top Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Back")
-            }
-            Text(
-                text = "Forgot Password",
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.width(48.dp))
-        }
+        AttendifyTopBar(
+            title = "Forgot Password",
+            onBackClick = onNavigateBack
+        )
 
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-            color = Color.White
-        ) {
+        AttendifySurface {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Illustration Placeholder
                 Box(
                     modifier = Modifier
-                        .size(200.dp)
-                        .padding(24.dp),
+                        .size(160.dp)
+                        .padding(spacing.large),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Help,
+                        imageVector = Icons.AutoMirrored.Filled.Help,
                         contentDescription = null,
-                        modifier = Modifier.size(100.dp),
-                        tint = Color(0xFF006064).copy(alpha = 0.2f)
+                        modifier = Modifier.size(96.dp),
+                        tint = colors.primary.copy(alpha = 0.25f)
                     )
                 }
 
                 Text(
                     text = "Forgot Password?",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onSurface
                 )
-                
+
                 Text(
                     text = "Enter your email address and we will send you a link to reset your password.",
-                    fontSize = 16.sp,
-                    color = Color.Gray,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(vertical = 16.dp)
+                    modifier = Modifier.padding(vertical = spacing.medium)
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                // Email Field
                 AuthTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = {
+                        email = it
+                        if (emailError != null) emailError = null
+                    },
                     label = "Email Address",
                     placeholder = "Enter your email",
-                    leadingIcon = Icons.Outlined.Email
+                    leadingIcon = Icons.Outlined.Email,
+                    isError = emailError != null,
+                    errorMessage = emailError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { submitReset() }
+                    )
                 )
 
                 if (authState is AuthState.Error) {
-                    Text(
-                        text = (authState as AuthState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp),
-                        textAlign = TextAlign.Center
+                    Spacer(modifier = Modifier.height(spacing.medium))
+                    AttendifyFeedbackBanner(
+                        message = (authState as AuthState.Error).message,
+                        isError = true
                     )
                 }
 
-                if (successMessage != null || authState is AuthState.PasswordResetSent) {
-                    Text(
-                        text = "Reset link sent to your email!",
-                        color = Color(0xFF2E7D32),
-                        modifier = Modifier.padding(top = 8.dp),
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Medium
+                if (authState is AuthState.PasswordResetSent) {
+                    Spacer(modifier = Modifier.height(spacing.medium))
+                    AttendifyFeedbackBanner(
+                        message = "Reset link sent to your email!",
+                        isError = false
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(spacing.extraLarge))
 
-                Button(
-                    onClick = {
-                        if (email.isNotBlank()) {
-                            viewModel.sendPasswordResetEmail(email.trim())
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    enabled = authState !is AuthState.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF006064)),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    if (authState is AuthState.Loading) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                    } else {
-                        Text("Send Reset Link", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                AttendifyButton(
+                    text = "Send Reset Link",
+                    onClick = submitReset,
+                    enabled = !isLoading,
+                    isLoading = isLoading
+                )
             }
         }
     }
