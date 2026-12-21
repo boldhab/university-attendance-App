@@ -14,6 +14,9 @@ interface DepartmentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDepartment(department: DepartmentEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(departments: List<DepartmentEntity>)
+
     @Update
     suspend fun updateDepartment(department: DepartmentEntity)
 
