@@ -13,3 +13,13 @@ The emulator-only inventory reports original document references without changin
 ## Connected follow-up
 
 PARTIALLY VERIFIED. Device checks confirmed UID-scoped attendance and teacher schedules. The v10→v11 Room test preserved both UID and university-ID attendance records, and the post-test synthetic inventory found zero findings. Production historical identity provenance remains open. See the [connected verification report](CONNECTED_VERIFICATION_REPORT.md).
+
+## December 9 follow-up
+
+The [traceability matrix](ATT-16-ATT-04-TRACEABILITY.md) records every original task and acceptance criterion. The [combined verification report](ATT-16-ATT-04-VERIFICATION.md) lists changed files and results for this pass.
+
+Candidate attendance and schedule access use explicit `studentUid` and `teacherUid` references. DTOs reject conflicts with their compatibility fields. Seeds preserve academic IDs separately. The emulator-only planner validates Auth UID provenance, detects duplicate academic identifiers and attendance pairs, and proposes deterministic identity-only edits for review. The planner has no write path. Backup, apply preconditions and rollback are documented in the [database model](../../architecture/DATABASE.md).
+
+Room remains at v11 to preserve the ATT-17 password-removal migration and local course sections. Extra cross-cache foreign keys would reject valid children when Android has not fetched their parents. A change to the partial sync architecture must address ordering and account partitioning before introducing those constraints. Historical production records and composite indexes still need separately approved verification. Keep ATT-16 open pending that review and the shared enrollment dependency. The local candidate and synthetic results are available for manual review. The updated Android UID queries still need the connected test on an available device.
+
+ATT-06 uses canonical Firebase UIDs in deterministic attendance record IDs. The existing identity inventory also reports recording counter or schema inconsistencies. Legacy document IDs and ambiguous ownership stay available for manual review. See the [ATT-06 report](ATT-06-REPORT.md).

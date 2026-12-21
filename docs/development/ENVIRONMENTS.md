@@ -67,3 +67,30 @@ Retrieve fixture passwords privately from the owner-only generated file reported
 | `inactive@attendify.test` | Sign-in rejected |
 
 Log out between roles and verify that notifications switch accounts. Repeat startup with a retained active session and check that inactive credentials never reach a dashboard. With the Functions emulator unavailable, trusted registration or approval should fail locally without falling back to a cloud endpoint.
+
+## Cloud Functions hosting and billing
+
+The emulator suite runs the Auth, Firestore and HTTP Functions paths locally using `demo-attendify`. It supports development, synthetic validation and regression tests without provisioning cloud resources. Use Java 21, Node 22 and the Firebase CLI pinned in the quality workflow.
+
+Deploying Cloud Functions for Firebase requires a Blaze project with a linked Cloud Billing account and approved deployment and runtime IAM. The deployment pipeline also uses Cloud Build and Artifact Registry. Budget for invocation and compute usage, storage of build artifacts, network egress, Firestore requests, and logging. Usage and region drive the actual bill. The [Cloud Functions deployment guide](https://firebase.google.com/docs/functions/get-started) and [Firebase pricing](https://firebase.google.com/pricing) describe the applicable quotas and charges.
+
+The current Functions guard permits only the demo emulator. Production needs an independently reviewed configuration with controlled service-account permissions, region and runtime choices, operational monitoring, budget alerts, artifact retention, staging verification, and explicit approval for billing and deployment. Historical data and legacy Android read compatibility also gate rollout. An HTTPS service on a separately managed runtime can implement the same authorization contract if approved, with independent hosting, IAM, logging and cost responsibilities.
+
+## Administrator web preview
+
+The admin web preview runs without Firebase configuration. The app exposes no backend routes for authentication or administrative records. Optional SDK configuration requires explicit emulator mode, the `demo-attendify` project, and the existing fixed loopback Auth and Firestore endpoints. Browser settings are public build configuration. Firebase Admin uses a separate server-only entry point, and the demo adapter rejects service-account credential overrides. [Web configuration values](../../admin-web/README.md#firebase-development)
+
+### Administrator authentication
+
+The web application serves sign-in and its public component examples without credentials. Active administrator access requires running the demo Auth and Firestore emulators and setting the server values from the admin web README. Use the exact loopback app origin. The Firebase Auth emulator exposes reset links through its built-in test mechanism. Production Firebase remains outside the supported web adapter configuration. [Setup and emulator tests](../../admin-web/README.md)
+
+### Academic fixtures
+
+Run `bash scripts/emulators.sh seed --confirm` against the running `demo-attendify` emulators. The fixture creates a UTC year and semester, a period, course sections, UID-linked enrollments and assignments, and period-linked schedules in a fresh database. Existing synthetic documents are retained and are never automatically converted to the versioned catalog. The demo period takes the activation slot if available. Use a clean emulator process for a coherent first-run fixture, and run `bash scripts/emulators.sh validate` and `bash scripts/emulators.sh inventory` to review relationships and preserved historical identities. `CI=true` suppresses the local credential file.
+
+For ATT-06 testing, a fresh demo seed creates a limited-capacity attendance session and closed and expired recording fixtures on a dedicated schedule. It also creates one withdrawn enrollment. Repeat seeds preserve the original fixture expiry and private credential; start a new teacher session to test a fresh code after expiry. The connected Android foundation harness now submits attendance using a teacher-owned session, rotates the code through the teacher operation, verifies original-input receipt recovery and checks scoped history. Use synthetic credentials provisioned through the existing connected-fixture workflow. `CI=true` suppresses the local account credential file.
+
+
+## Classroom projector
+
+Run the projector on the same workstation as the demo Firebase suite. Open `http://127.0.0.1:3210/` on the projected browser and enter the one-time code from the Android teacher session. The demo server accepts loopback only. For local commands, browser verification and HTTPS deployment prerequisites, see the [projector guide](../../web-projector/README.md).
