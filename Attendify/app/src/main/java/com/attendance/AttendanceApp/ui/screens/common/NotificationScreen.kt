@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
@@ -35,6 +34,7 @@ fun NotificationScreen(
     onNavigateBack: () -> Unit
 ) {
     val notifications by viewModel.notifications.collectAsState()
+    val readError by viewModel.error.collectAsState()
     val schoolColor = Color(0xFF006064)
 
     Column(
@@ -53,14 +53,13 @@ fun NotificationScreen(
                             Icon(Icons.Default.DoneAll, contentDescription = "Mark all as read", tint = schoolColor)
                         }
                     }
-                    if (notifications.isNotEmpty() && com.attendance.attendanceapp.BuildConfig.EMULATOR_HOST.isEmpty()) {
-                        IconButton(onClick = { viewModel.clearAll() }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear all", tint = Color.Red.copy(alpha = 0.7f))
-                        }
-                    }
                 }
             }
         )
+
+        readError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+        }
 
         if (notifications.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -87,10 +86,7 @@ fun NotificationScreen(
                 items(notifications) { notification ->
                     NotificationItem(
                         notification = notification,
-                        onMarkAsRead = { viewModel.markAsRead(notification.id) },
-                        onDelete = if (com.attendance.attendanceapp.BuildConfig.EMULATOR_HOST.isEmpty()) {
-                            { viewModel.deleteNotification(notification.id) }
-                        } else null
+                        onMarkAsRead = { viewModel.markAsRead(notification.id) }
                     )
                 }
             }
@@ -101,8 +97,7 @@ fun NotificationScreen(
 @Composable
 fun NotificationItem(
     notification: Notification,
-    onMarkAsRead: () -> Unit,
-    onDelete: (() -> Unit)?
+    onMarkAsRead: () -> Unit
 ) {
     val schoolColor = Color(0xFF006064)
     val sdf = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault())
@@ -164,14 +159,14 @@ fun NotificationItem(
                 )
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!notification.isRead) {
-                    IconButton(onClick = onMarkAsRead) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "Mark as read", tint = schoolColor, modifier = Modifier.size(22.dp))
-                    }
-                }
-                if (onDelete != null) IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+            if (!notification.isRead) {
+                IconButton(onClick = onMarkAsRead) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = "Mark as read",
+                        tint = schoolColor,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }

@@ -26,6 +26,7 @@ fun StudentCourseSchedulesScreen(
     viewModel: StudentViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val scheduleError by viewModel.scheduleSyncError.collectAsState()
     val schedules by viewModel.studentSchedules.collectAsState()
     val courses by viewModel.studentCourses.collectAsState()
     val courseNames by viewModel.courseNames.collectAsState()
@@ -42,6 +43,7 @@ fun StudentCourseSchedulesScreen(
     ) {
         AttendifyTopBar(title = "Academic Info", onBackClick = onNavigateBack)
 
+        scheduleError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = Color.White,

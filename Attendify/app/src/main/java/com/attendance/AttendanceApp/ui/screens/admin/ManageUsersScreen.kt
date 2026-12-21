@@ -115,13 +115,8 @@ fun ManageUsersScreen(
                         user = user, 
                         color = schoolColor,
                         onApprove = { viewModel.approveUser(user) },
-                        onDelete = { viewModel.deleteUser(user) },
-                        onToggleStatus = { 
-                            val newStatus = if (user.status == com.attendance.attendanceapp.domain.model.UserStatus.active) 
-                                com.attendance.attendanceapp.domain.model.UserStatus.inactive 
-                            else com.attendance.attendanceapp.domain.model.UserStatus.active
-                            viewModel.updateUserStatus(user, newStatus)
-                        },
+                        onReject = { viewModel.updateUserStatus(user, com.attendance.attendanceapp.domain.model.UserStatus.inactive) },
+                        onDeactivate = { viewModel.updateUserStatus(user, com.attendance.attendanceapp.domain.model.UserStatus.inactive) },
                         onEdit = { onEditUser(user.id) },
                         onClick = { selectedUserForDetail = user }
                     )
@@ -191,8 +186,8 @@ fun UserListItem(
     user: User, 
     color: Color, 
     onApprove: () -> Unit = {},
-    onDelete: () -> Unit = {},
-    onToggleStatus: () -> Unit = {},
+    onReject: () -> Unit = {},
+    onDeactivate: () -> Unit = {},
     onEdit: () -> Unit = {},
     onClick: () -> Unit = {}
 ) {
@@ -251,23 +246,20 @@ fun UserListItem(
             }
             
             Box {
-                if (isPending && user.role == com.attendance.attendanceapp.domain.model.Role.student) {
-                    Button(
-                        onClick = onApprove,
-                        colors = ButtonDefaults.buttonColors(containerColor = color),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text("Approve", fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isPending && user.role == com.attendance.attendanceapp.domain.model.Role.student) {
+                        Button(
+                            onClick = onApprove,
+                            colors = ButtonDefaults.buttonColors(containerColor = color),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text("Approve", fontSize = 12.sp)
+                        }
                     }
-                } else {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert, 
-                            contentDescription = "Options", 
-                            tint = Color.Gray
-                        )
+                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = Color.Gray)
                     }
                 }
 
@@ -283,30 +275,26 @@ fun UserListItem(
                         },
                         leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
                     )
-                    DropdownMenuItem(
-                        text = { 
-                            Text(if (user.status == com.attendance.attendanceapp.domain.model.UserStatus.active) "Set Inactive" else "Set Active") 
-                        },
-                        onClick = { 
-                            showMenu = false
-                            onToggleStatus()
-                        },
-                        leadingIcon = { 
-                            Icon(
-                                if (user.status == com.attendance.attendanceapp.domain.model.UserStatus.active) Icons.Default.Block else Icons.Default.CheckCircle, 
-                                contentDescription = null
-                            ) 
-                        }
-                    )
-                    Divider()
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = Color.Red) },
-                        onClick = { 
-                            showMenu = false
-                            onDelete()
-                        },
-                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = Color.Red) }
-                    )
+                    if (user.status == com.attendance.attendanceapp.domain.model.UserStatus.active) {
+                        DropdownMenuItem(
+                            text = { Text("Deactivate") },
+                            onClick = {
+                                showMenu = false
+                                onDeactivate()
+                            },
+                            leadingIcon = { Icon(Icons.Default.Block, contentDescription = null) }
+                        )
+                    }
+                    if (isPending && user.role == com.attendance.attendanceapp.domain.model.Role.student) {
+                        DropdownMenuItem(
+                            text = { Text("Reject") },
+                            onClick = {
+                                showMenu = false
+                                onReject()
+                            },
+                            leadingIcon = { Icon(Icons.Default.Block, contentDescription = null) }
+                        )
+                    }
                 }
             }
         }

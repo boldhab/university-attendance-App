@@ -2,14 +2,14 @@
 
 Attendify is a university attendance management system. The Android app supports administrator, teacher and student roles. Administrators manage accounts and academic data. Teachers manage schedules, display QR attendance sessions and review records. Students register, view schedules and scan attendance QR codes.
 
-The Android project uses Kotlin, Compose, MVVM, coroutines, Room, Firebase Authentication and Firestore. The static projector displays the QR value supplied by the teacher flow. The target architecture adds a separate administrator web app and trusted backend operations while retaining the mobile administrator through feature parity.
+The Android project uses Kotlin, Compose, MVVM, coroutines, Room, Firebase Authentication and Firestore. The classroom projector pairs with one teacher-owned session and displays the current rotating attendance code. The target architecture adds a separate administrator web app and trusted backend operations while retaining the mobile administrator through feature parity.
 
 | Directory | Responsibility |
 |---|---|
 | `Attendify/` | Android app and Gradle project |
 | `admin-web/` | Administrator web roadmap |
 | `functions/` | Trusted backend |
-| `web-projector/` | Static classroom QR projector |
+| `web-projector/` | [Session-scoped classroom projector](web-projector/README.md) |
 | `scripts/` | Local database administration and GitHub backlog automation |
 | `docs/` | Architecture, requirements, development and audit records |
 

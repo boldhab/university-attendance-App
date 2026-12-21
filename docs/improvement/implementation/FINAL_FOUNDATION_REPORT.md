@@ -193,3 +193,18 @@ Git tracked-file diff including the two pre-existing modifications reports 34 fi
 ## Connected follow-up
 
 The connected pass closed the Android device and real Room verification blockers recorded in this historical implementation report. ATT-02 and ATT-17 now meet their supported local verification criteria. See the [connected verification report](CONNECTED_VERIFICATION_REPORT.md).
+
+## Firebase Emulator Verification (14 December 2026)
+
+- **Command**: `firebase emulators:exec --only auth,firestore,functions --project demo-attendify "npm --prefix functions run test:emulator"`
+- **Test files included**:
+  - `functions/test/attendance.emulator.test.cjs`
+  - `functions/test/backend.emulator.test.cjs`
+  - `functions/test/inventory.emulator.test.cjs`
+  - `functions/test/reporting.emulator.test.cjs`
+  - `functions/test/rules.emulator.test.cjs`
+- **Result**: 45/45 passed, 0 failed, 0 skipped, 0 cancelled (~87.3s, exit code 0; Auth, Firestore, Functions, Eventarc, Cloud Tasks, and Emulator Hub shut down cleanly).
+- **Verified coverage**: Auth token verification, active role/status guards, registration/deactivation, session lifecycle (ATT-05), attendance recording & rotating QR credentials (ATT-06/ATT-07), reporting & inventory (ATT-08), and Firestore security rules.
+- **Known limitations**: Does not cover Android instrumentation tests or Admin Web Playwright emulator specs.
+- **Java compatibility warning**: `firebase-tools@16` will drop support for Java < 25; host already has `openjdk version "25.0.5"`.
+

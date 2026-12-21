@@ -41,3 +41,10 @@ test('backend refuses cloud, external hosts and conflicting project configuratio
     assert.throws(() => assertDemoEnvironment(env), codes('service_unavailable'));
   }
 });
+
+test('account policy enum values match the shared v1 contract', () => {
+  const { roles, statuses } = require('../lib/policy');
+  const { enums } = require('../../docs/architecture/schema-v1.json');
+  assert.deepEqual(roles, enums.role);
+  assert.deepEqual(statuses, enums.accountStatus);
+});
