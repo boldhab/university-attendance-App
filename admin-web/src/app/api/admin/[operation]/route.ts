@@ -1,6 +1,10 @@
 import { mutateSchedule, readSchedules } from "@/lib/admin/schedules";
 import { readReports } from "@/lib/admin/reporting";
-import { correctAttendance } from "@/lib/admin/corrections";
+import {
+  correctAttendance,
+  listCorrectionRequests,
+  overrideCorrectionRequest,
+} from "@/lib/admin/corrections";
 import {
   provisionTeacher,
   readTeachers,
@@ -173,6 +177,12 @@ export async function POST(request: NextRequest, context: Context) {
       return reply(await mutateSchedule(admin, await readJson(request)));
     if (operation === "correction")
       return reply(await correctAttendance(admin, await readJson(request)));
+    if (operation === "correction-requests")
+      return reply(await listCorrectionRequests(admin, await readJson(request)));
+    if (operation === "correction-override")
+      return reply(
+        await overrideCorrectionRequest(admin, await readJson(request)),
+      );
     if (operation === "provision-teacher")
       return reply(await provisionTeacher(admin, await readJson(request)));
     if (operation === "teacher")

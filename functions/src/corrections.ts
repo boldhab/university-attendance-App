@@ -24,10 +24,23 @@ function validateReason(reason: unknown, field: string): string {
     return trimmed;
 }
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function toMillis(value: unknown): number | null {
+    if (value == null) return null;
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (value instanceof Date) return value.getTime();
+    if (typeof (value as { toMillis?: unknown }).toMillis === "function") {
+        return (value as { toMillis: () => number }).toMillis();
+    }
+    return null;
+}
+
 export async function requestAttendanceCorrection(
     db: Firestore,
     studentUid: string,
-    raw: Record<string, unknown>
+    raw: Record<string, unknown>,
+    nowMs: number = Date.now()
 ) {
     const sessionId = typeof raw.sessionId === "string" ? raw.sessionId.trim() : "";
     const requestedStatus = raw.requestedStatus as AttendanceStatus;
@@ -50,6 +63,25 @@ export async function requestAttendanceCorrection(
         throw new CorrectionError(404, "Attendance session not found.");
     }
     const session = sessionSnap.data()!;
+
+    if (session.status === "closed" || session.closedAt != null) {
+        const closedAtMs = toMillis(session.closedAt);
+        if (closedAtMs === null || closedAtMs > nowMs) {
+            throw new CorrectionError(400, "Session closure timestamp is missing, invalid, or in the future.");
+        }
+        if (nowMs > closedAtMs + SEVEN_DAYS_MS) {
+            throw new CorrectionError(403, "Correction submission window (7 days after session close) has expired.");
+        }
+    }
+
+    const periodId = (session.academicPeriodId ?? session.periodId) as string | undefined;
+    if (typeof periodId !== "string" || periodId.trim().length === 0) {
+        throw new CorrectionError(403, "Session is missing an authoritative academic period.");
+    }
+    const periodSnap = await db.collection("academic_periods").doc(periodId).get();
+    if (!periodSnap.exists || periodSnap.data()?.status !== "active") {
+        throw new CorrectionError(403, "Corrections are only permitted during an active academic period.");
+    }
 
     const recordId = attendanceId(sessionId, studentUid);
     const recordSnap = await db.collection("attendance_records").doc(recordId).get();
@@ -164,6 +196,26 @@ export async function reviewAttendanceCorrection(
             throw new CorrectionError(403, "Teachers may only review corrections for their own sessions.");
         }
 
+        const periodId = (session.academicPeriodId ?? session.periodId) as string | undefined;
+        let isPeriodLocked = false;
+        if (typeof periodId !== "string" || periodId.trim().length === 0) {
+            isPeriodLocked = true;
+            if (reviewerRole === "teacher") {
+                throw new CorrectionError(403, "Session is missing an authoritative academic period.");
+            }
+        } else {
+            const periodSnap = await tx.get(db.collection("academic_periods").doc(periodId));
+            if (!periodSnap.exists || periodSnap.data()?.status !== "active") {
+                isPeriodLocked = true;
+                if (reviewerRole === "teacher") {
+                    throw new CorrectionError(
+                        403,
+                        "Teachers cannot review corrections outside an active academic period."
+                    );
+                }
+            }
+        }
+
         const nextStatus: CorrectionStatus = decision === "APPROVE" ? "APPROVED" : "REJECTED";
         let appliedCorrectionId: string | null = null;
 
@@ -233,6 +285,7 @@ export async function reviewAttendanceCorrection(
                 originalStatus: req.originalStatus,
                 requestedStatus: req.requestedStatus,
                 appliedCorrectionId,
+                isAdminOverride: reviewerRole === "admin" && isPeriodLocked,
             },
             requestId,
         });
@@ -272,4 +325,155 @@ export async function listAttendanceCorrections(
         ok: true,
         requests: snap.docs.map((doc) => doc.data()),
     };
+}
+
+/**
+ * Distinct administrator override workflow for already-completed (APPROVED or REJECTED)
+ * correction requests. Preserves the original request decision untouched and records
+ * an immutable override event, attendance revision, session count adjustment, and audit log.
+ */
+export async function overrideAttendanceCorrection(
+    db: Firestore,
+    adminUid: string,
+    raw: Record<string, unknown>
+) {
+    const requestId = typeof raw.requestId === "string" ? raw.requestId.trim() : "";
+    const decision = raw.decision === "APPROVE" || raw.decision === "REJECT" ? raw.decision : null;
+    const overrideReason = validateReason(raw.overrideReason, "overrideReason");
+    const idempotencyKey = typeof raw.idempotencyKey === "string" ? raw.idempotencyKey.trim() : "";
+    const expectedRevision = typeof raw.expectedRevision === "number" ? raw.expectedRevision : null;
+
+    if (!requestId || !decision) {
+        throw new CorrectionError(400, "requestId and decision (APPROVE or REJECT) are required.");
+    }
+
+    const adminSnap = await db.collection("users").doc(adminUid).get();
+    if (!adminSnap.exists || adminSnap.data()?.status !== "active" || adminSnap.data()?.role !== "admin") {
+        throw new CorrectionError(403, "Only active administrators can override correction decisions.");
+    }
+
+    const reqRef = db.collection("attendance_correction_requests").doc(requestId);
+    const overrideDocId = idempotencyKey
+        ? `${requestId}_${idempotencyKey}`
+        : db.collection("attendance_correction_overrides").doc().id;
+    const overrideRef = db.collection("attendance_correction_overrides").doc(overrideDocId);
+
+    return db.runTransaction(async (tx) => {
+        if (idempotencyKey) {
+            const existingOverride = await tx.get(overrideRef);
+            if (existingOverride.exists) {
+                throw new CorrectionError(409, "Duplicate override request (idempotency key already used).");
+            }
+        }
+
+        const reqSnap = await tx.get(reqRef);
+        if (!reqSnap.exists) {
+            throw new CorrectionError(404, "Correction request not found.");
+        }
+        const req = reqSnap.data()!;
+        if (req.status !== "APPROVED" && req.status !== "REJECTED") {
+            throw new CorrectionError(409, "Only completed (APPROVED or REJECTED) requests can be overridden.");
+        }
+
+        const currentOverrideRev = typeof req.overrideRevision === "number" ? req.overrideRevision : 0;
+        if (expectedRevision !== null && expectedRevision !== currentOverrideRev) {
+            throw new CorrectionError(409, "Stale correction revision; refresh before overriding.");
+        }
+
+        const recordRef = db.collection("attendance_records").doc(req.recordId);
+        const recordSnap = await tx.get(recordRef);
+        if (!recordSnap.exists) {
+            throw new CorrectionError(404, "Canonical attendance record not found.");
+        }
+        const record = recordSnap.data()!;
+        const previousAttendanceStatus = record.status as AttendanceStatus;
+        const resultingAttendanceStatus: AttendanceStatus =
+            decision === "APPROVE"
+                ? (req.requestedStatus as AttendanceStatus)
+                : (req.originalStatus as AttendanceStatus);
+
+        const sessionRef = db.collection("attendance_sessions").doc(req.sessionId);
+        const sessionSnap = await tx.get(sessionRef);
+        if (!sessionSnap.exists) {
+            throw new CorrectionError(404, "Associated attendance session not found.");
+        }
+        const session = sessionSnap.data()!;
+
+        const nextOverrideRev = currentOverrideRev + 1;
+        const nextRecordRev = (typeof record.correctionRevision === "number" ? record.correctionRevision : 0) + 1;
+
+        if (previousAttendanceStatus !== resultingAttendanceStatus) {
+            tx.update(recordRef, {
+                status: resultingAttendanceStatus,
+                correctionRevision: nextRecordRev,
+                lastCorrectionId: overrideDocId,
+                correctedAt: FieldValue.serverTimestamp(),
+            });
+
+            const wasPresent = previousAttendanceStatus === "Present";
+            const willBePresent = resultingAttendanceStatus === "Present";
+            if (wasPresent !== willBePresent) {
+                const delta = willBePresent ? 1 : -1;
+                const currentCount = typeof session.attendanceCount === "number" ? session.attendanceCount : 0;
+                tx.update(sessionRef, {
+                    attendanceCount: Math.max(0, currentCount + delta),
+                });
+            }
+        }
+
+        const auditId = writeAuditLogInTransaction(tx, db, {
+            actorUid: adminUid,
+            actorRole: "ADMIN",
+            action: "CORRECTION_DECISION_OVERRIDDEN",
+            targetType: "attendance_correction_request",
+            targetId: requestId,
+            summary: {
+                overrideId: overrideDocId,
+                previousDecision: req.status,
+                newDecision: decision === "APPROVE" ? "APPROVED" : "REJECTED",
+                previousAttendanceStatus,
+                resultingAttendanceStatus,
+                overrideRevision: nextOverrideRev,
+                isAdminOverride: true,
+            },
+            requestId,
+        });
+
+        tx.set(overrideRef, {
+            overrideId: overrideDocId,
+            requestId,
+            recordId: req.recordId,
+            studentUid: req.studentUid,
+            sessionId: req.sessionId,
+            periodId: session.academicPeriodId ?? session.periodId ?? null,
+            previousDecision: req.status,
+            newDecision: decision === "APPROVE" ? "APPROVED" : "REJECTED",
+            previousAttendanceStatus,
+            resultingAttendanceStatus,
+            adminUid,
+            adminRole: "admin",
+            overrideReason,
+            revision: nextOverrideRev,
+            auditId,
+            createdAt: FieldValue.serverTimestamp(),
+        });
+
+        // Preserve original request decision fields; only record latest override metadata
+        tx.update(reqRef, {
+            overrideRevision: nextOverrideRev,
+            lastOverrideId: overrideDocId,
+            lastOverrideDecision: decision === "APPROVE" ? "APPROVED" : "REJECTED",
+            lastOverriddenAt: FieldValue.serverTimestamp(),
+        });
+
+        return {
+            ok: true,
+            overrideId: overrideDocId,
+            requestId,
+            newDecision: decision === "APPROVE" ? "APPROVED" : "REJECTED",
+            resultingAttendanceStatus,
+            revision: nextOverrideRev,
+            auditId,
+        };
+    });
 }

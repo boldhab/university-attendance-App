@@ -10,14 +10,14 @@
 Implement end-to-end attendance correction requests (`PENDING -> APPROVED / REJECTED`), immutable `audit_logs` across sensitive operations, and authorized CSV/PDF report exports across Backend (`functions/` + `firestore.rules`), Admin Web (`admin-web/`), and Android (`Attendify/`).
 
 ## 2. Architecture Overview
-- **Backend (`functions/src/`):** `audit.ts` (`writeAuditLog`, `writeAuditLogInTransaction`), `corrections.ts` (`requestAttendanceCorrection`, `reviewAttendanceCorrection`, `listAttendanceCorrections`), `index.ts` exports & student lifecycle/deactivation audit hooks.
+- **Backend (`functions/src/`):** `audit.ts` (`writeAuditLog`, `writeAuditLogInTransaction`), `corrections.ts` (`requestAttendanceCorrection` with strict 7-day `closedAt` window & fail-closed `academic_periods.status === "active"`, `reviewAttendanceCorrection`, `overrideAttendanceCorrection` for completed `APPROVED`/`REJECTED` requests with immutable `attendance_correction_overrides` history, `listAttendanceCorrections`), `index.ts` exports & student lifecycle/deactivation audit hooks.
 - **Firestore Rules (`firestore.rules`):** `attendance_correction_requests` (role-scoped reads via `signedIn()` / `admin()`, `allow write: if false`) and `audit_logs` (`allow read: if admin()`, `allow write: if false`).
 - **Admin Web (`admin-web/src/lib/admin/`):** `audit.ts` (`writeAdminAuditLogInTransaction` in `teachers.ts`, `academic.ts`, `schedules.ts`), `export.ts` (RFC 4180 CSV with UTF-8 BOM + formula-injection sanitization), `export-pdf.ts` (self-contained printable HTML-to-PDF report).
 - **Android (`Attendify/app/`):** `CorrectionRepository.kt`, `CorrectionViewModel.kt`, `CorrectionScreens.kt` (`CorrectionRequestsScreen` for student history and teacher review), `CorrectionViewModelTest.kt`.
 
 ## 3. Exact Verification Commands & Actual Results
 - **Cloud Functions (`functions/`):**
-  - `npm run build && node --test test/policy.test.cjs test/corrections.test.cjs` — **PASSED (10 / 10)**.
+  - `npm run build && node --test test/policy.test.cjs test/corrections.test.cjs` — **PASSED (14 / 14)**.
 - **Admin Web (`admin-web/`):**
   - `npx tsc --noEmit && npm run lint && npm run build && node --test tests/report-export.test.mjs tests/server-boundary.test.mjs` — **PASSED** (`0` type errors, `0` lint warnings, `21/21` routes built, **3 / 3** tests passed).
 - **Android (`Attendify/`):**

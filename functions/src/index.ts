@@ -12,6 +12,7 @@ import { writeAuditLog, writeAuditLogInTransaction } from "./audit";
 import {
     CorrectionError,
     listAttendanceCorrections as listCorrections,
+    overrideAttendanceCorrection as overrideCorrection,
     requestAttendanceCorrection as requestCorrection,
     reviewAttendanceCorrection as reviewCorrection,
 } from "./corrections";
@@ -258,6 +259,7 @@ function correctionPost(
 export const requestAttendanceCorrection = correctionPost(requestCorrection);
 export const reviewAttendanceCorrection = correctionPost(reviewCorrection);
 export const listAttendanceCorrections = correctionPost(listCorrections);
+export const overrideAttendanceCorrection = correctionPost(overrideCorrection);
 
 
 export const attendanceDisplayCredential = post((db, { token }, body) => teacherCredential(db, token.uid, body));
