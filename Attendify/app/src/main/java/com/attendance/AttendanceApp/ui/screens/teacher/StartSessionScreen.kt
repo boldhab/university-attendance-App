@@ -55,7 +55,10 @@ fun StartSessionScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Start Attendance", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.start_attendance_title),
+            onBackClick = onNavigateBack
+        )
 
         AttendifySurface {
             Column(

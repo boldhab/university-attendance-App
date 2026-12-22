@@ -153,7 +153,10 @@ fun QRDisplayScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Attendance Session", onBackClick = onClose)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.attendance_session_title),
+            onBackClick = onClose
+        )
 
         Column(
             modifier = Modifier

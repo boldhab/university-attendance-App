@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.domain.model.AttendanceMethod
 import com.attendance.attendanceapp.domain.model.AttendanceResult
 import com.attendance.attendanceapp.domain.model.isRetryable
@@ -207,9 +209,9 @@ fun QRScannerScreen(
                         Spacer(modifier = Modifier.height(spacing.medium))
                         Text(
                             text = if (permanentlyDenied) {
-                                "Camera permission is permanently denied. Enable Camera access in App Settings or enter the code manually."
+                                stringResource(R.string.qr_scanner_camera_permission_permanent)
                             } else {
-                                "Camera permission is required to scan QR codes."
+                                stringResource(R.string.qr_scanner_camera_permission_required)
                             },
                             color = Color.White,
                             textAlign = TextAlign.Center,
@@ -224,11 +226,11 @@ fun QRScannerScreen(
                                 )
                                 context.startActivity(intent)
                             }) {
-                                Text("Open App Settings")
+                                Text(stringResource(R.string.qr_scanner_open_settings))
                             }
                         } else {
                             Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                                Text("Grant Camera Permission")
+                                Text(stringResource(R.string.qr_scanner_grant_permission))
                             }
                         }
                     }
@@ -249,7 +251,7 @@ fun QRScannerScreen(
                         Row(modifier = Modifier.padding(spacing.medium), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(spacing.small))
-                            Text("Verifying...", color = Color.White)
+                            Text(stringResource(R.string.qr_scanner_verifying), color = Color.White)
                         }
                     }
                 }
@@ -268,7 +270,7 @@ fun QRScannerScreen(
                 onClick = onClose,
                 modifier = Modifier.background(Color.White.copy(alpha = 0.2f), CircleShape)
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close scanner", tint = Color.White)
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.qr_scanner_close), tint = Color.White)
             }
             if (hasCameraPermission && cameraError == null) {
                 IconButton(
@@ -277,7 +279,9 @@ fun QRScannerScreen(
                 ) {
                     Icon(
                         if (isTorchOn) Icons.Default.FlashlightOff else Icons.Default.FlashlightOn,
-                        contentDescription = if (isTorchOn) "Turn off flashlight" else "Turn on flashlight",
+                        contentDescription = stringResource(
+                            if (isTorchOn) R.string.qr_scanner_torch_off else R.string.qr_scanner_torch_on
+                        ),
                         tint = Color.White
                     )
                 }
@@ -297,7 +301,9 @@ fun QRScannerScreen(
             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
             Spacer(modifier = Modifier.height(spacing.medium))
             Text(
-                text = if (submitting) "Submitting attendance…" else "Point camera at the QR code",
+                text = stringResource(
+                    if (submitting) R.string.qr_scanner_submitting else R.string.qr_scanner_prompt
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface
@@ -339,10 +345,13 @@ fun QRScannerScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.buttonHeight),
+                        .defaultMinSize(minHeight = spacing.buttonHeight),
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Text("Enter code manually", color = colors.onSurface)
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.qr_scanner_manual_entry),
+                        color = colors.onSurface
+                    )
                 }
             }
         }

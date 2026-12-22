@@ -24,9 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.domain.model.AttendanceReportState
 import com.attendance.attendanceapp.ui.screens.common.*
 import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
@@ -113,7 +118,7 @@ fun TeacherDashboard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Welcome back,",
+                                    text = stringResource(R.string.welcome_back),
                                     color = colors.onPrimary.copy(alpha = 0.85f),
                                     style = typography.bodyMedium
                                 )
@@ -122,7 +127,7 @@ fun TeacherDashboard(
                                     color = colors.onPrimary,
                                     style = typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Surface(
@@ -145,7 +150,11 @@ fun TeacherDashboard(
                                         )
                                         Spacer(modifier = Modifier.width(spacing.extraSmall))
                                         Text(
-                                            text = "Instructor · ${assignedCourses.size} assigned course(s)",
+                                            text = pluralStringResource(
+                                                R.plurals.assigned_courses_count,
+                                                assignedCourses.size,
+                                                assignedCourses.size
+                                            ),
                                             color = colors.onPrimary,
                                             style = typography.labelSmall
                                         )
@@ -166,7 +175,7 @@ fun TeacherDashboard(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Logout,
-                                        contentDescription = "Logout",
+                                        contentDescription = stringResource(R.string.cd_logout),
                                         tint = colors.onPrimary
                                     )
                                 }
@@ -352,13 +361,13 @@ fun TeacherDashboard(
                             when (val state = reportState) {
                                 AttendanceReportState.Loading -> {
                                     AttendifyLoadingIndicator(
-                                        message = "Loading attendance summary…",
+                                        message = stringResource(R.string.loading_attendance_summary),
                                         modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small)
                                     )
                                 }
                                 is AttendanceReportState.Unavailable -> {
                                     AttendifyFeedbackBanner(message = state.message, isError = true)
-                                    TextButton(onClick = viewModel.reportLoader::refresh) { Text("Retry") }
+                                    TextButton(onClick = viewModel.reportLoader::refresh) { Text(stringResource(R.string.action_retry)) }
                                 }
                                 is AttendanceReportState.Ready -> {
                                     val totals = state.report.totals
@@ -391,7 +400,7 @@ fun TeacherDashboard(
                             color = colors.onBackground
                         )
                         TextButton(onClick = onNavigateToSchedules) {
-                            Text("View All")
+                            Text(stringResource(R.string.action_view_all))
                         }
                     }
 
@@ -459,7 +468,7 @@ fun TeacherDashboard(
 
                     scheduleSyncError?.let { errorMsg ->
                         AttendifyFeedbackBanner(message = errorMsg, isError = true)
-                        TextButton(onClick = viewModel::refreshAll) { Text("Retry") }
+                        TextButton(onClick = viewModel::refreshAll) { Text(stringResource(R.string.action_retry)) }
                     }
 
                     if (isAcademicLoading && todayClassSummary.ongoingOrUpcoming.isEmpty() && todayClassSummary.nextDayClasses.isEmpty()) {
@@ -478,7 +487,11 @@ fun TeacherDashboard(
                         }
                         if (todayClassSummary.completed.isNotEmpty()) {
                             Text(
-                                text = "${todayClassSummary.completed.size} earlier class(es) completed today.",
+                                text = pluralStringResource(
+                                    R.plurals.completed_classes_today,
+                                    todayClassSummary.completed.size,
+                                    todayClassSummary.completed.size
+                                ),
                                 style = typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )

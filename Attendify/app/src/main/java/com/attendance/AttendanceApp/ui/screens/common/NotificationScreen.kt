@@ -6,88 +6,120 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.domain.model.Notification
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationScreen(
     viewModel: NotificationViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val uiState by viewModel.uiState.collectAsState()
     val notifications by viewModel.notifications.collectAsState()
     val readError by viewModel.error.collectAsState()
-    val schoolColor = Color(0xFF006064)
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(colors.background)
             .statusBarsPadding()
     ) {
         AttendifyTopBar(
-            title = "Notifications",
+            title = stringResource(R.string.notifications_title),
             onBackClick = onNavigateBack,
             actions = {
-                Row {
-                    if (notifications.any { !it.isRead }) {
-                        IconButton(onClick = { viewModel.markAllAsRead() }) {
-                            Icon(Icons.Default.DoneAll, contentDescription = "Mark all as read", tint = schoolColor)
-                        }
+                if (notifications.any { !it.isRead }) {
+                    IconButton(onClick = { viewModel.markAllAsRead() }) {
+                        Icon(
+                            imageVector = Icons.Default.DoneAll,
+                            contentDescription = stringResource(R.string.notifications_mark_all_read),
+                            tint = colors.primary
+                        )
                     }
                 }
             }
         )
 
         readError?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+            Box(modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)) {
+                AttendifyFeedbackBanner(message = message, isError = true)
+            }
         }
 
-        if (notifications.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = Color.LightGray
-                    )
-                    Text(
-                        "No notifications yet",
-                        color = Color.Gray,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when (val state = uiState) {
+                NotificationUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        AttendifyLoadingIndicator(message = stringResource(R.string.notifications_loading))
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(notifications) { notification ->
-                    NotificationItem(
-                        notification = notification,
-                        onMarkAsRead = { viewModel.markAsRead(notification.id) }
-                    )
+                is NotificationUiState.Error -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(spacing.medium),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AttendifyErrorState(
+                            message = state.message,
+                            onRetry = viewModel::refresh
+                        )
+                    }
+                }
+                is NotificationUiState.Ready -> {
+                    if (state.notifications.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AttendifyEmptyState(
+                                title = stringResource(R.string.notifications_empty_title),
+                                message = stringResource(R.string.notifications_empty_message),
+                                icon = Icons.Outlined.NotificationsOff
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(spacing.medium),
+                            verticalArrangement = Arrangement.spacedBy(spacing.small)
+                        ) {
+                            items(state.notifications, key = { it.id }) { notification ->
+                                NotificationItem(
+                                    notification = notification,
+                                    onMarkAsRead = { viewModel.markAsRead(notification.id) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -99,34 +131,41 @@ fun NotificationItem(
     notification: Notification,
     onMarkAsRead: () -> Unit
 ) {
-    val schoolColor = Color(0xFF006064)
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     val sdf = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault())
+    val stateLabel = stringResource(
+        if (notification.isRead) R.string.notifications_state_read
+        else R.string.notifications_state_unread
+    )
 
-    Card(
+    AttendifyCard(
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onMarkAsRead() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (notification.isRead) Color.White else schoolColor.copy(alpha = 0.05f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .semantics(mergeDescendants = true) { stateDescription = stateLabel }
+            .then(
+                if (!notification.isRead) {
+                    Modifier.clickable(role = Role.Button, onClick = onMarkAsRead)
+                } else {
+                    Modifier
+                }
+            ),
+        backgroundColor = if (notification.isRead) colors.surface else colors.primaryContainer.copy(alpha = 0.45f)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Indicator
             if (!notification.isRead) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 4.dp, end = 12.dp)
+                        .padding(end = spacing.small)
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(schoolColor)
+                        .background(colors.primary)
                 )
             } else {
-                Spacer(modifier = Modifier.width(20.dp))
+                Spacer(modifier = Modifier.width(spacing.medium))
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -137,24 +176,26 @@ fun NotificationItem(
                 ) {
                     Text(
                         text = notification.title,
+                        style = typography.titleSmall,
                         fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color.Black
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.width(spacing.small))
                     Text(
                         text = sdf.format(Date(notification.createdAt)),
-                        fontSize = 12.sp,
-                        color = Color.Gray
+                        style = typography.labelSmall,
+                        color = colors.onSurfaceVariant
                     )
                 }
-                
-                Spacer(modifier = Modifier.height(4.dp))
-                
+
+                Spacer(modifier = Modifier.height(spacing.extraSmall))
+
                 Text(
                     text = notification.message,
-                    fontSize = 14.sp,
-                    color = if (notification.isRead) Color.Gray else Color.Black.copy(alpha = 0.8f),
-                    maxLines = 3,
+                    style = typography.bodyMedium,
+                    color = if (notification.isRead) colors.onSurfaceVariant else colors.onSurface,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -162,9 +203,9 @@ fun NotificationItem(
             if (!notification.isRead) {
                 IconButton(onClick = onMarkAsRead) {
                     Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = "Mark as read",
-                        tint = schoolColor,
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = stringResource(R.string.notifications_mark_read),
+                        tint = colors.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }

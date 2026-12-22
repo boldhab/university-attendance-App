@@ -63,7 +63,10 @@ fun AttendanceHistoryScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Attendance Records", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.attendance_records_title),
+            onBackClick = onNavigateBack
+        )
 
         TabRow(
             selectedTabIndex = if (history) 1 else 0,
@@ -305,7 +308,7 @@ fun AttendanceHistoryScreen(
                     AttendanceReportState.Loading -> {
                         item {
                             AttendifyLoadingIndicator(
-                                message = "Loading attendance records…",
+                                message = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.loading_attendance_records),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = spacing.large)
@@ -317,7 +320,7 @@ fun AttendanceHistoryScreen(
                             AttendifyFeedbackBanner(message = currentState.message, isError = true)
                             Spacer(modifier = Modifier.height(spacing.small))
                             Button(onClick = loader::refresh) {
-                                Text("Retry")
+                                Text(androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.action_retry))
                             }
                         }
                     }
@@ -327,7 +330,12 @@ fun AttendanceHistoryScreen(
                 if (report != null && history) {
                     item {
                         Text(
-                            text = "Showing ${filteredHistory.size} of ${report.history.size} record(s)",
+                            text = androidx.compose.ui.res.pluralStringResource(
+                                com.attendance.attendanceapp.R.plurals.history_records_count,
+                                report.history.size,
+                                filteredHistory.size,
+                                report.history.size
+                            ),
                             style = typography.labelMedium,
                             color = colors.onSurfaceVariant
                         )

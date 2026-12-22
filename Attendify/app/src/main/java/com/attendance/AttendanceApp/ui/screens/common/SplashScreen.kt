@@ -6,20 +6,22 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.R
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 import kotlinx.coroutines.delay
 
 @Composable
@@ -27,11 +29,11 @@ fun SplashScreen(
     onTimeout: () -> Unit
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val spacing = AttendifyThemeDefaults.spacing
     val alpha = remember { Animatable(0f) }
-    
-    val schoolColor = Color(0xFF006064)
-    
-    // Loading logo from assets
+
     val logoBitmap = remember {
         try {
             context.assets.open("Attendify logo.png").use { inputStream ->
@@ -54,14 +56,14 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(colors.background),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (logoBitmap != null) {
                 Image(
                     bitmap = logoBitmap.asImageBitmap(),
-                    contentDescription = "Attendify Logo",
+                    contentDescription = stringResource(R.string.cd_app_logo),
                     modifier = Modifier
                         .size(180.dp)
                         .alpha(alpha.value)
@@ -73,14 +75,14 @@ fun SplashScreen(
                     modifier = Modifier
                         .size(120.dp)
                         .alpha(alpha.value),
-                    tint = schoolColor
+                    tint = colors.primary
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
                 Text(
-                    text = "Attendify",
-                    fontSize = 32.sp,
+                    text = stringResource(R.string.app_name),
+                    style = typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = schoolColor,
+                    color = colors.primary,
                     modifier = Modifier.alpha(alpha.value)
                 )
             }
