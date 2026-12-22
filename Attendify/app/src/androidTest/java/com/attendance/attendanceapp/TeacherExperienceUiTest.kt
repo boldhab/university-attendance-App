@@ -241,4 +241,66 @@ class TeacherExperienceUiTest {
 
         composeRule.onNodeWithText("Generate QR Code").assertIsNotEnabled()
     }
+
+    @Test
+    fun qrDisplayScreenShowsCloseConfirmationDialog() {
+        val activeSession = TimedSession(
+            Session("ses-1", "sch1", "", monday9am, true, 15, 0, "t-1", monday9am + 600_000, SessionStatus.active, "c1", 4),
+            monday9am,
+            0
+        )
+        val repo = fakeAttendanceRepo(sessions = listOf(activeSession))
+        val vm = TeacherViewModel(
+            fakeAcademicRepo(),
+            fakeUserRepo(),
+            repo,
+            fakeNotifRepo(),
+            nowProvider = { monday9am },
+            timeZone = utc
+        )
+
+        composeRule.setContent {
+            AttendifyTheme {
+                QRDisplayScreen(viewModel = vm, sessionId = "ses-1", onViewAttendanceList = {}, onClose = {})
+            }
+        }
+
+        composeRule.onNodeWithText("End Session").performClick()
+        composeRule.onNodeWithText("Close Attendance Session?").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("Close Attendance Session?").assertDoesNotExist()
+    }
+
+    @Test
+    fun studentQrScannerShowsManualEntryAndInvalidCodeFeedback() {
+        val userRepo = object : UserRepository by fakeUserRepo() {
+            override fun observeAuthUid(): Flow<String?> = flowOf("stu-1")
+            override fun getUserById(id: String): Flow<User?> =
+                flowOf(User(id, "Amina", "amina@uni.edu", Role.student, UserStatus.active))
+            override fun getStudentByUserId(userId: String): Flow<Student?> =
+                flowOf(Student("STU-1", userId, "dept-cs", "2", "1"))
+        }
+        val studentVm = com.attendance.attendanceapp.ui.screens.student.StudentViewModel(
+            fakeAcademicRepo(),
+            userRepo,
+            fakeAttendanceRepo(),
+            nowProvider = { monday9am },
+            timeZone = utc
+        )
+
+        composeRule.setContent {
+            AttendifyTheme {
+                com.attendance.attendanceapp.ui.screens.student.QRScannerScreen(
+                    viewModel = studentVm,
+                    onClose = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Enter code manually").performClick()
+        composeRule.onNodeWithText("Manual Entry").assertIsDisplayed()
+        composeRule.onNodeWithText("Full Attendify code").performTextInput("INVALID-CODE")
+        composeRule.onNodeWithText("Submit").performClick()
+        composeRule.onNodeWithText("Use a current Attendify QR or enter its full code.").assertIsDisplayed()
+    }
 }
