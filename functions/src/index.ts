@@ -8,6 +8,14 @@ import { createProjection, revokeProjection, teacherCredential, useProjection } 
 import { recordAttendance } from "./attendance";
 import { academicRelationships } from "./academics";
 import { startSession, closeSession, teacherSessionState } from "./sessions";
+import { writeAuditLog, writeAuditLogInTransaction } from "./audit";
+import {
+    CorrectionError,
+    listAttendanceCorrections as listCorrections,
+    overrideAttendanceCorrection as overrideCorrection,
+    requestAttendanceCorrection as requestCorrection,
+    reviewAttendanceCorrection as reviewCorrection,
+} from "./corrections";
 import {
     accountPolicy,
     assertDemoEnvironment,
@@ -118,12 +126,35 @@ export const registerStudent = post(async (db, { token, email }, input) => {
     });
 });
 
-export const manageStudentLifecycle = post((db, { token }, input) =>
-    studentLifecycle(db, getAuth(), token.uid, input));
+export const manageStudentLifecycle = post(async (db, { token }, input) => {
+    const result = await studentLifecycle(db, getAuth(), token.uid, input);
+    const body = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+    await writeAuditLog(db, {
+        actorUid: token.uid,
+        actorRole: "ADMIN",
+        action: `STUDENT_LIFECYCLE_${String(body.action ?? "MUTATE").toUpperCase()}`,
+        targetType: "user",
+        targetId: String(body.studentUid ?? "unknown"),
+        summary: { action: body.action ?? null },
+    });
+    return result;
+});
 
-export const approveStudent = post((db, { token }, input) => {
+export const approveStudent = post(async (db, { token }, input) => {
     const body = objectInput(input, ["studentUid"]);
-    return studentLifecycle(db, getAuth(), token.uid, { studentUid: body.studentUid, action: "approve" });
+    const result = await studentLifecycle(db, getAuth(), token.uid, {
+        studentUid: body.studentUid,
+        action: "approve",
+    });
+    await writeAuditLog(db, {
+        actorUid: token.uid,
+        actorRole: "ADMIN",
+        action: "USER_APPROVED",
+        targetType: "user",
+        targetId: String(body.studentUid),
+        summary: { role: "student" },
+    });
+    return result;
 });
 
 // Rejection and deactivation retain the account, academic reservation and attendance history.
@@ -137,9 +168,20 @@ export const deactivateAccount = post(async (db, { token }, input) => {
 
     const targetProfile = await db.doc(`users/${targetUid}`).get();
     if (targetProfile.get("role") === "student") {
-        return studentLifecycle(db, getAuth(), token.uid, {
-            studentUid: targetUid, action: expected === "pending" ? "reject" : "deactivate",
+        const action = expected === "pending" ? "reject" : "deactivate";
+        const result = await studentLifecycle(db, getAuth(), token.uid, {
+            studentUid: targetUid,
+            action,
         });
+        await writeAuditLog(db, {
+            actorUid: token.uid,
+            actorRole: "ADMIN",
+            action: `USER_${action.toUpperCase()}`,
+            targetType: "user",
+            targetId: targetUid,
+            summary: { role: "student", expectedStatus: expected },
+        });
+        return result;
     }
 
     const actor = db.doc(`users/${token.uid}`);
@@ -155,6 +197,14 @@ export const deactivateAccount = post(async (db, { token }, input) => {
         if (policy.status !== expected) throw new RequestError(409, "account_status_conflict");
 
         transaction.update(target, { status: "inactive", statusChangedAt: FieldValue.serverTimestamp() });
+        writeAuditLogInTransaction(transaction, db, {
+            actorUid: token.uid,
+            actorRole: "ADMIN",
+            action: "USER_DEACTIVATED",
+            targetType: "user",
+            targetId: targetUid,
+            summary: { role: policy.role, previousStatus: policy.status },
+        });
         return { uid: targetUid, status: "inactive" };
     });
 });
@@ -189,6 +239,27 @@ export const academicContext = post((db, { token }, body) => academicRelationshi
 export const recordStudentAttendance = post((db, { token }, body) => recordAttendance(db, token.uid, body));
 
 export const readAttendanceReport = post((db, { token }, body) => attendanceReport(db, token.uid, body));
+
+function correctionPost(
+    fn: (db: Firestore, uid: string, body: Record<string, unknown>) => Promise<object>
+) {
+    return post(async (db, { token }, body) => {
+        try {
+            const payload = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+            return await fn(db, token.uid, payload);
+        } catch (error) {
+            if (error instanceof CorrectionError) {
+                throw new RequestError(error.statusCode, error.message);
+            }
+            throw error;
+        }
+    });
+}
+
+export const requestAttendanceCorrection = correctionPost(requestCorrection);
+export const reviewAttendanceCorrection = correctionPost(reviewCorrection);
+export const listAttendanceCorrections = correctionPost(listCorrections);
+export const overrideAttendanceCorrection = correctionPost(overrideCorrection);
 
 
 export const attendanceDisplayCredential = post((db, { token }, body) => teacherCredential(db, token.uid, body));

@@ -3,6 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { FieldValue, type Query } from "@/lib/firebase/admin";
 import { adminTransaction, type requireAdmin } from "./session";
+import { writeAdminAuditLogInTransaction } from "./audit";
 import { AdminFailure } from "./failure";
 
 type Admin = Awaited<ReturnType<typeof requireAdmin>>;
@@ -355,6 +356,12 @@ export async function mutateSchedule(admin: Admin, raw: unknown) {
     tx.set(calendarLock, { updatedAt: stamp() }, { merge: true });
     for (const lock of locks)
       tx.set(lock, { updatedAt: stamp() }, { merge: true });
+    writeAdminAuditLogInTransaction(tx, admin, {
+      action: `SCHEDULE_${body.operation.toUpperCase()}`,
+      targetType: "schedule",
+      targetId: key,
+      summary: { status, revision },
+    });
     return { id: key, revision, status };
   });
 }

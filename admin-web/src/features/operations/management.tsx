@@ -7,6 +7,8 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/common/data-table";
 import { ConfirmationDialog } from "@/components/ui/dialog";
+import { buildAttendanceReportCsv } from "@/lib/admin/export";
+import { buildAttendanceReportPrintableHtml } from "@/lib/admin/export-pdf";
 async function post(operation: string, data: object) {
   const response = await fetch(`/api/admin/${operation}`, {
     method: "POST",
@@ -446,6 +448,108 @@ export function ReportManagement({
           <Input name="reason" required minLength={5} maxLength={500} />
         </label>
         <Button disabled={busy}>Record correction</Button>
+      </form>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            const csv = buildAttendanceReportCsv(
+              {
+                generatedAt: new Date().toISOString(),
+                academicPeriod: query.periodId || "All",
+                filters: JSON.stringify(query),
+                totalsLabel: `${report.sessions.length} session(s)`,
+              },
+              report.sessions.map((s) => ({
+                sessionId: s.id,
+                date: s.startedAt ? new Date(s.startedAt).toISOString() : "",
+                courseName: s.courseId ?? "",
+                status: `${s.totals.presentCount} present / ${s.totals.absentCount} absent`,
+              })),
+            );
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "attendify-attendance-report.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Export CSV
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            const html = buildAttendanceReportPrintableHtml(
+              {
+                generatedAt: new Date().toISOString(),
+                academicPeriod: query.periodId || "All",
+                filters: JSON.stringify(query),
+                totalsLabel: `${report.sessions.length} session(s)`,
+              },
+              report.sessions.map((s) => ({
+                sessionId: s.id,
+                date: s.startedAt ? new Date(s.startedAt).toISOString() : "",
+                courseName: s.courseId ?? "",
+                status: `${s.totals.presentCount} present / ${s.totals.absentCount} absent`,
+              })),
+            );
+            const win = window.open("", "_blank", "noopener,noreferrer");
+            if (win) {
+              win.document.write(html);
+              win.document.close();
+              win.print();
+            }
+          }}
+        >
+          Print / Export PDF
+        </Button>
+      </div>
+      <form
+        className="grid gap-3 md:grid-cols-4 border-t pt-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setBusy(true);
+          try {
+            const res = await post("correction-override", {
+              requestId: String(data.get("overrideRequestId") ?? "").trim(),
+              decision: String(data.get("overrideDecision") ?? "APPROVE"),
+              overrideReason: String(data.get("overrideReason") ?? "").trim(),
+              idempotencyKey: crypto.randomUUID(),
+            });
+            setMessage(
+              `Override recorded (${res.newDecision}, rev ${res.revision}).`,
+            );
+            router.refresh();
+          } catch (error) {
+            setMessage(
+              error instanceof Error ? error.message : "Override failed.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Correction Request ID
+          <Input name="overrideRequestId" required />
+        </label>
+        <label>
+          Override Decision
+          <Select name="overrideDecision">
+            <option value="APPROVE">APPROVE</option>
+            <option value="REJECT">REJECT</option>
+          </Select>
+        </label>
+        <label>
+          Override Reason
+          <Input name="overrideReason" required minLength={5} maxLength={500} />
+        </label>
+        <Button disabled={busy}>Override Decision</Button>
       </form>
       <p role="status">{message}</p>
     </div>

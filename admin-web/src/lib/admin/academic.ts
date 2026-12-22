@@ -13,6 +13,7 @@ import {
 import { FieldValue, getAdminAuth, type Query } from "@/lib/firebase/admin";
 import { AdminFailure } from "./failure";
 import { adminTransaction, type requireAdmin } from "./session";
+import { writeAdminAuditLogInTransaction } from "./audit";
 
 type Admin = Awaited<ReturnType<typeof requireAdmin>>;
 const PAGE_SIZE = 100;
@@ -415,6 +416,12 @@ export async function mutateAcademic(admin: Admin, input: unknown) {
           recordId: ref.id,
           collection: config.collection,
         });
+      writeAdminAuditLogInTransaction(tx, admin, {
+        action: `ACADEMIC_${kind.toUpperCase()}_CREATE`,
+        targetType: kind,
+        targetId: ref.id,
+        summary: { status },
+      });
       return { id: ref.id, status };
     }
 
@@ -520,6 +527,12 @@ export async function mutateAcademic(admin: Admin, input: unknown) {
       ...(status !== current
         ? { statusChangedAt: FieldValue.serverTimestamp() }
         : {}),
+    });
+    writeAdminAuditLogInTransaction(tx, admin, {
+      action: `ACADEMIC_${kind.toUpperCase()}_${action.toUpperCase()}`,
+      targetType: kind,
+      targetId: id ?? "",
+      summary: { status, previousStatus: current },
     });
     return { id, status };
   });
