@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.attendance.attendanceapp.domain.model.Student
+import com.attendance.attendanceapp.domain.model.Teacher
 import com.attendance.attendanceapp.domain.model.User
 import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
@@ -30,6 +31,7 @@ import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 fun ProfileScreen(
     user: User?,
     student: Student? = null,
+    teacher: Teacher? = null,
     departmentName: String? = null,
     onEditProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit,
@@ -111,6 +113,37 @@ fun ProfileScreen(
                             style = typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
+                    }
+                }
+            } else if (teacher != null) {
+                Spacer(modifier = Modifier.height(spacing.medium))
+                AttendifyCard(backgroundColor = colors.surface) {
+                    Column(
+                        modifier = Modifier.padding(spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                    ) {
+                        Text(
+                            text = "Instructor Identity (Read-only)",
+                            style = typography.labelMedium,
+                            color = colors.primary
+                        )
+                        Text(
+                            text = "Teacher ID: ${teacher.teacherId}",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = "Department: ${departmentName ?: teacher.departmentId ?: "Not Assigned"}",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface
+                        )
+                        if (teacher.specialization.isNotBlank()) {
+                            Text(
+                                text = "Specialization: ${teacher.specialization}",
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
