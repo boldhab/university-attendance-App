@@ -40,6 +40,7 @@ import androidx.core.content.ContextCompat
 import com.attendance.attendanceapp.domain.model.AttendanceMethod
 import com.attendance.attendanceapp.domain.model.AttendanceResult
 import com.attendance.attendanceapp.domain.model.isRetryable
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -51,7 +52,8 @@ fun QRScannerScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val schoolColor = Color(0xFF006064)
+    val colors = MaterialTheme.colorScheme
+    val spacing = AttendifyThemeDefaults.spacing
     val uiState by viewModel.uiState.collectAsState()
     var showManualEntry by remember { mutableStateOf(false) }
     var manualCode by remember { mutableStateOf("") }
@@ -86,10 +88,10 @@ fun QRScannerScreen(
         else -> null
     }
     val feedbackColor = when {
-        confirmed -> Color.Green
-        feedback != null -> Color.Red
-        submitting -> schoolColor
-        else -> Color.White.copy(alpha = 0.5f)
+        confirmed -> com.attendance.attendanceapp.ui.theme.SuccessGreen
+        feedback != null -> colors.error
+        submitting -> colors.primary
+        else -> Color.White.copy(alpha = 0.6f)
     }
 
     LaunchedEffect(uiState) {
@@ -106,19 +108,34 @@ fun QRScannerScreen(
                 onBarcodeScanned = { viewModel.markAttendance(it, AttendanceMethod.QR) }
             )
         } else {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Camera permission required", color = Color.White)
+            Box(modifier = Modifier.fillMaxSize().padding(spacing.large), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Camera permission is required to scan QR codes.",
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(modifier = Modifier.height(spacing.medium))
+                    Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
+                        Text("Grant Camera Permission")
+                    }
+                }
             }
         }
 
         // Overlay Frame
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(modifier = Modifier.size(280.dp).border(3.dp, feedbackColor, RoundedCornerShape(24.dp)))
+            Box(modifier = Modifier.size(280.dp).border(3.dp, feedbackColor, MaterialTheme.shapes.large))
             if (submitting) {
-                Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(top = 320.dp)) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.75f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.padding(top = 320.dp)
+                ) {
+                    Row(modifier = Modifier.padding(spacing.medium), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(spacing.small))
                         Text("Verifying...", color = Color.White)
                     }
                 }
@@ -126,30 +143,59 @@ fun QRScannerScreen(
         }
 
         // Controls
-        Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = onClose, modifier = Modifier.background(Color.White.copy(alpha = 0.2f), CircleShape)) {
-                Icon(Icons.Default.Close, contentDescription = null, tint = Color.White)
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(spacing.medium),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.background(Color.White.copy(alpha = 0.2f), CircleShape)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Close scanner", tint = Color.White)
             }
-            IconButton(onClick = { isTorchOn = !isTorchOn }, modifier = Modifier.background(Color.White.copy(alpha = 0.2f), CircleShape)) {
-                Icon(if (isTorchOn) Icons.Default.FlashlightOff else Icons.Default.FlashlightOn, contentDescription = null, tint = Color.White)
+            IconButton(
+                onClick = { isTorchOn = !isTorchOn },
+                modifier = Modifier.background(Color.White.copy(alpha = 0.2f), CircleShape)
+            ) {
+                Icon(
+                    if (isTorchOn) Icons.Default.FlashlightOff else Icons.Default.FlashlightOn,
+                    contentDescription = if (isTorchOn) "Turn off flashlight" else "Turn on flashlight",
+                    tint = Color.White
+                )
             }
         }
 
         // Bottom Info
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Color.White).padding(32.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(colors.surface)
+                .padding(spacing.extraLarge),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = schoolColor, modifier = Modifier.size(32.dp))
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Point camera at the QR code", fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
+            Text(
+                text = "Point camera at the QR code",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface
+            )
             if (feedback != null) {
-                Text(feedback, color = if (confirmed) schoolColor else Color.Red, fontSize = 14.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                Spacer(modifier = Modifier.height(spacing.small))
+                com.attendance.attendanceapp.ui.screens.common.AttendifyFeedbackBanner(
+                    message = feedback,
+                    isError = !confirmed
+                )
             }
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(spacing.large))
             if (confirmed) {
-                Button(onClick = onClose) { Text("Done") }
+                com.attendance.attendanceapp.ui.screens.common.AttendifyButton(
+                    text = "Done",
+                    onClick = onClose
+                )
             } else {
                 if (uiState.isRetryable()) {
                     TextButton(onClick = viewModel::retryAttendance) { Text("Retry confirmation") }
@@ -161,9 +207,13 @@ fun QRScannerScreen(
                     }) { Text("Scan again") }
                 }
                 OutlinedButton(
-                    enabled = !submitting, onClick = { showManualEntry = true },
-                    modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)
-                ) { Text("Enter code manually", color = Color.Black) }
+                    enabled = !submitting,
+                    onClick = { showManualEntry = true },
+                    modifier = Modifier.fillMaxWidth().height(spacing.buttonHeight),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text("Enter code manually", color = colors.onSurface)
+                }
             }
         }
 

@@ -2,15 +2,19 @@ package com.attendance.attendanceapp.ui.screens.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,27 +22,35 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
+import com.attendance.attendanceapp.domain.model.Student
 import com.attendance.attendanceapp.domain.model.User
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
 @Composable
 fun ProfileScreen(
     user: User?,
+    student: Student? = null,
+    departmentName: String? = null,
     onEditProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onLogout: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val schoolColor = Color(0xFF006064)
-    val name = user?.name ?: "User Name"
-    val email = user?.email ?: "user@gmail.com"
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
+    val name = user?.name?.takeIf { it.isNotBlank() } ?: "User Name"
+    val email = user?.email?.takeIf { it.isNotBlank() } ?: "No email"
     val role = user?.role?.name?.replaceFirstChar { it.uppercase() } ?: "Student"
+
+    var infoDialogTitle by remember { mutableStateOf<String?>(null) }
+    var infoDialogMessage by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(colors.background)
             .statusBarsPadding()
     ) {
         AttendifyTopBar(title = "Profile", onBackClick = onNavigateBack)
@@ -46,69 +58,141 @@ fun ProfileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(spacing.large),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Profile Header
             Box(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(96.dp)
                     .clip(CircleShape)
-                    .background(schoolColor.copy(alpha = 0.1f)),
+                    .background(colors.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = name.take(1).uppercase(),
-                    fontSize = 40.sp,
+                    style = typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = schoolColor
+                    color = colors.onPrimaryContainer
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
-            Text(text = name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-            Text(text = role, fontSize = 16.sp, color = schoolColor, fontWeight = FontWeight.Medium)
-            Text(text = email, fontSize = 14.sp, color = Color.Gray)
+            Text(text = name, style = typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            Text(text = role, style = typography.titleSmall, color = colors.primary, fontWeight = FontWeight.Medium)
+            Text(text = email, style = typography.bodyMedium, color = colors.onSurfaceVariant)
 
-            Spacer(modifier = Modifier.height(40.dp))
+            if (student != null) {
+                Spacer(modifier = Modifier.height(spacing.medium))
+                AttendifyCard(backgroundColor = colors.surface) {
+                    Column(
+                        modifier = Modifier.padding(spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                    ) {
+                        Text(
+                            text = "Academic Identity (Read-only)",
+                            style = typography.labelMedium,
+                            color = colors.primary
+                        )
+                        Text(
+                            text = "Student ID: ${student.studentId}",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = "Department: ${departmentName ?: student.departmentId ?: "Not Assigned"}",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = "Year ${student.year} · Semester ${student.semester}",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(spacing.large))
 
             // Settings List
-            ProfileOptionItem(Icons.Outlined.Person, "Edit Profile", schoolColor, onClick = onEditProfile)
-            ProfileOptionItem(Icons.Outlined.Notifications, "Notifications", schoolColor, onClick = onNavigateToNotifications)
-            ProfileOptionItem(Icons.Outlined.Security, "Security", schoolColor, onClick = onEditProfile)
-            ProfileOptionItem(Icons.AutoMirrored.Outlined.HelpOutline, "Help & Support", schoolColor)
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f))
-            Spacer(modifier = Modifier.height(24.dp))
+            ProfileOptionItem(Icons.Outlined.Person, "Edit Profile", colors.primary, onClick = onEditProfile)
+            ProfileOptionItem(Icons.Outlined.Notifications, "Notifications", colors.primary, onClick = onNavigateToNotifications)
+            ProfileOptionItem(Icons.Outlined.Security, "Security", colors.primary, onClick = onEditProfile)
+            ProfileOptionItem(
+                Icons.AutoMirrored.Outlined.HelpOutline,
+                "Help & Support",
+                colors.primary,
+                onClick = {
+                    infoDialogTitle = "Help & Support"
+                    infoDialogMessage = "Academic records, department assignments, and enrollments are managed by your institution's administration. Contact your department office for updates."
+                }
+            )
+
+            Spacer(modifier = Modifier.height(spacing.medium))
+            HorizontalDivider(color = colors.outlineVariant)
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             // Danger Zone
-            ProfileOptionItem(Icons.AutoMirrored.Filled.Logout, "Logout", Color.Black, onClick = onLogout)
-            ProfileOptionItem(Icons.Default.DeleteForever, "Delete Account", Color.Red)
+            ProfileOptionItem(Icons.AutoMirrored.Filled.Logout, "Logout", colors.onSurface, onClick = onLogout)
+            ProfileOptionItem(
+                Icons.Default.DeleteForever,
+                "Deactivate Account",
+                colors.error,
+                onClick = {
+                    infoDialogTitle = "Account Deactivation"
+                    infoDialogMessage = "Account deactivation is managed by your institution's administrator to preserve official attendance records."
+                }
+            )
         }
+    }
+
+    if (infoDialogTitle != null && infoDialogMessage != null) {
+        AlertDialog(
+            onDismissRequest = {
+                infoDialogTitle = null
+                infoDialogMessage = null
+            },
+            title = { Text(infoDialogTitle!!) },
+            text = { Text(infoDialogMessage!!) },
+            confirmButton = {
+                TextButton(onClick = {
+                    infoDialogTitle = null
+                    infoDialogMessage = null
+                }) { Text("OK") }
+            }
+        )
     }
 }
 
 @Composable
 fun ProfileOptionItem(icon: ImageVector, label: String, color: Color, onClick: () -> Unit = {}) {
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White),
+            .padding(vertical = spacing.extraSmall),
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = label, modifier = Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = if(color == Color.Red) Color.Red else Color.Black)
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.LightGray)
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(spacing.iconMedium))
+            Spacer(modifier = Modifier.width(spacing.medium))
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = if (color == colors.error) colors.error else colors.onSurface
+            )
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
         }
     }
 }
