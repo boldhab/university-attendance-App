@@ -2,33 +2,44 @@ package com.attendance.attendanceapp.ui.screens.teacher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.attendance.attendanceapp.domain.model.AttendanceReportState
+import com.attendance.attendanceapp.ui.screens.common.*
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
+import com.attendance.attendanceapp.ui.theme.SuccessGreen
 import java.text.SimpleDateFormat
-import java.util.*
-import com.attendance.attendanceapp.ui.screens.common.AttendifyBottomNav
+import java.util.Date
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeacherDashboard(
     viewModel: TeacherViewModel,
-    notificationViewModel: com.attendance.attendanceapp.ui.screens.common.NotificationViewModel,
+    notificationViewModel: NotificationViewModel,
     onStartSession: () -> Unit,
     onViewLiveSession: (String) -> Unit,
     onNavigateToNotifications: () -> Unit,
@@ -37,19 +48,29 @@ fun TeacherDashboard(
     onNavigateToProfile: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val schoolColor = Color(0xFF006064)
-    val lightTeal = Color(0xFFE0F2F1)
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
 
     val currentUser by viewModel.currentUser.collectAsState()
-    val todaySchedules by viewModel.todaySchedules.collectAsState()
+    val todayClassSummary by viewModel.todayClassSummary.collectAsState()
+    val assignedCourses by viewModel.assignedCourses.collectAsState()
     val liveSessions by viewModel.liveSessions.collectAsState()
+    val reportState by viewModel.attendanceReport.collectAsState()
+    val scheduleSyncError by viewModel.scheduleSyncError.collectAsState()
+    val isAcademicLoading by viewModel.isAcademicLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val refreshError by viewModel.refreshError.collectAsState()
+
+    val teacherName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "Teacher"
 
     Scaffold(
+        containerColor = colors.background,
         bottomBar = {
             AttendifyBottomNav(
                 selectedRoute = "home",
                 onRouteSelected = { route ->
-                    when(route) {
+                    when (route) {
                         "attendance" -> onStartSession()
                         "reports" -> onViewReports()
                         "profile" -> onNavigateToProfile()
@@ -58,109 +79,429 @@ fun TeacherDashboard(
             )
         }
     ) { paddingValues ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refreshAll,
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFF8F9FA))
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
         ) {
-            // Header
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(schoolColor)
-                    .padding(24.dp)
-                    .padding(top = 24.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
             ) {
-                Column {
+                // Header
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge.copy(
+                        topStart = CornerSize(0.dp),
+                        topEnd = CornerSize(0.dp)
+                    ),
+                    color = colors.primary
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.large, vertical = spacing.large)
+                            .padding(top = spacing.small)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Welcome back,",
+                                    color = colors.onPrimary.copy(alpha = 0.85f),
+                                    style = typography.bodyMedium
+                                )
+                                Text(
+                                    text = teacherName,
+                                    color = colors.onPrimary,
+                                    style = typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Surface(
+                                    modifier = Modifier.padding(top = spacing.small),
+                                    shape = MaterialTheme.shapes.small,
+                                    color = colors.onPrimary.copy(alpha = 0.16f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = spacing.small,
+                                            vertical = spacing.extraSmall
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.School,
+                                            contentDescription = null,
+                                            tint = colors.onPrimary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                        Text(
+                                            text = "Instructor · ${assignedCourses.size} assigned course(s)",
+                                            color = colors.onPrimary,
+                                            style = typography.labelSmall
+                                        )
+                                    }
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                NotificationBadgeIcon(
+                                    viewModel = notificationViewModel,
+                                    onClick = onNavigateToNotifications
+                                )
+                                Spacer(modifier = Modifier.width(spacing.small))
+                                IconButton(
+                                    onClick = onLogout,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(colors.onPrimary.copy(alpha = 0.14f))
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = "Logout",
+                                        tint = colors.onPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.large))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TeacherActionItem(Icons.Default.AddCircle, "New Session", onClick = onStartSession)
+                            TeacherActionItem(Icons.Default.Schedule, "Schedules", onClick = onNavigateToSchedules)
+                            TeacherActionItem(Icons.Default.Assessment, "Reports", onClick = onViewReports)
+                            TeacherActionItem(Icons.Default.Person, "Profile", onClick = onNavigateToProfile)
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(spacing.medium),
+                    verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                ) {
+                    refreshError?.let { errorMsg ->
+                        AttendifyFeedbackBanner(message = errorMsg, isError = true)
+                    }
+
+                    // Active Attendance Sessions
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Welcome back,", color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
-                            Text(text = currentUser?.name ?: "Teacher", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Active Sessions",
+                            style = typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onBackground
+                        )
+                        TextButton(onClick = viewModel::refreshSessions) {
+                            Text("Refresh")
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            com.attendance.attendanceapp.ui.screens.common.NotificationBadgeIcon(
-                                viewModel = notificationViewModel,
-                                onClick = onNavigateToNotifications
+                    }
+
+                    when (val live = liveSessions) {
+                        TeacherSessions.Loading -> {
+                            AttendifyLoadingIndicator(
+                                message = "Checking active sessions…",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = spacing.small)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(
-                                onClick = onLogout,
-                                modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.1f))
-                            ) {
-                                Icon(Icons.Default.Logout, contentDescription = "Logout", tint = Color.White)
+                        }
+                        is TeacherSessions.Failed -> {
+                            AttendifyFeedbackBanner(message = live.message, isError = true)
+                            TextButton(onClick = viewModel::refreshSessions) {
+                                Text("Retry")
+                            }
+                        }
+                        is TeacherSessions.Loaded -> {
+                            if (live.sessions.isEmpty()) {
+                                AttendifyCard(backgroundColor = colors.surface) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(spacing.medium),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.QrCode2,
+                                            contentDescription = null,
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(spacing.medium))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "No active attendance session",
+                                                style = typography.titleSmall,
+                                                color = colors.onSurface
+                                            )
+                                            Text(
+                                                text = "Start a session to display a rotating QR code.",
+                                                style = typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                        FilledTonalButton(onClick = onStartSession) {
+                                            Text("Start")
+                                        }
+                                    }
+                                }
+                            } else {
+                                live.sessions.forEach { timed ->
+                                    val activeSession = timed.session
+                                    val courseName by viewModel.getCourseNameByScheduleIdFlow(activeSession.scheduleId)
+                                        .collectAsState(initial = "Loading Course…")
+                                    AttendifyCard(backgroundColor = colors.primaryContainer) {
+                                        Column(modifier = Modifier.padding(spacing.large)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(SuccessGreen)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(spacing.small))
+                                                    Text(
+                                                        text = "Ongoing Session · ${activeSession.status?.name?.replaceFirstChar { it.uppercase() } ?: "Active"}",
+                                                        color = colors.onPrimaryContainer,
+                                                        style = typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                                Surface(
+                                                    shape = MaterialTheme.shapes.small,
+                                                    color = colors.surface.copy(alpha = 0.8f)
+                                                ) {
+                                                    Text(
+                                                        text = "${activeSession.attendanceCount ?: 0} joined",
+                                                        style = typography.labelSmall,
+                                                        color = colors.onSurface,
+                                                        modifier = Modifier.padding(
+                                                            horizontal = spacing.small,
+                                                            vertical = 2.dp
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(spacing.small))
+                                            Text(
+                                                text = courseName,
+                                                style = typography.titleLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.onPrimaryContainer
+                                            )
+                                            Text(
+                                                text = "Started: ${SimpleDateFormat("MMM dd, yyyy · hh:mm a", Locale.getDefault()).format(Date(activeSession.date))}",
+                                                style = typography.bodySmall,
+                                                color = colors.onPrimaryContainer.copy(alpha = 0.8f)
+                                            )
+                                            Spacer(modifier = Modifier.height(spacing.medium))
+                                            AttendifyButton(
+                                                text = "Open QR & Monitor",
+                                                onClick = { onViewLiveSession(activeSession.id) }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TeacherActionItem(Icons.Default.AddCircle, "New Session", onClick = onStartSession)
-                        TeacherActionItem(Icons.Default.Schedule, "Schedules", onClick = onNavigateToSchedules)
-                        TeacherActionItem(Icons.Default.Assessment, "Reports", onClick = onViewReports)
-                    }
-                }
-            }
-
-            // Main content
-            Column(modifier = Modifier.padding(20.dp)) {
-                val live = liveSessions
-                if (live is TeacherSessions.Failed) {
-                    Text(live.message, color = MaterialTheme.colorScheme.error)
-                }
-                (live as? TeacherSessions.Loaded)?.sessions.orEmpty().forEach { timed ->
-                    val activeSession = timed.session
-                    // Active Class Card
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = lightTeal)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color.Green))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = "Ongoing Session", color = schoolColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            val courseName by viewModel.getCourseNameByScheduleIdFlow(activeSession.scheduleId).collectAsState(initial = "Loading Course...")
-                            Text(text = courseName, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = schoolColor)
-                            Text(text = "Date: ${SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(activeSession.date))}", fontSize = 14.sp, color = schoolColor.copy(alpha = 0.7f))
-                            
-                            Spacer(modifier = Modifier.height(20.dp))
-                            
-                            Button(
-                                onClick = { onViewLiveSession(activeSession.id) },
+                    // Attendance Overview Card
+                    AttendifyCard(backgroundColor = colors.surface) {
+                        Column(modifier = Modifier.padding(spacing.medium)) {
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = schoolColor),
-                                shape = RoundedCornerShape(12.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("View Live Session")
+                                Text(
+                                    text = "Attendance Overview · provisional",
+                                    style = typography.titleSmall,
+                                    color = colors.onSurface
+                                )
+                                TextButton(onClick = onViewReports) {
+                                    Text("Full Reports")
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            when (val state = reportState) {
+                                AttendanceReportState.Loading -> {
+                                    AttendifyLoadingIndicator(
+                                        message = "Loading attendance summary…",
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small)
+                                    )
+                                }
+                                is AttendanceReportState.Unavailable -> {
+                                    AttendifyFeedbackBanner(message = state.message, isError = true)
+                                    TextButton(onClick = viewModel.reportLoader::refresh) { Text("Retry") }
+                                }
+                                is AttendanceReportState.Ready -> {
+                                    val totals = state.report.totals
+                                    Text(
+                                        text = totals.rateLabel,
+                                        style = typography.headlineMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = colors.primary
+                                    )
+                                    Text(
+                                        text = "${totals.eligibleSessionCount} finalized · ${totals.presentCount} present · ${totals.absentCount} absent · ${totals.permissionCount} excused",
+                                        style = typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
 
-                Text(text = "Today's Schedule", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(16.dp))
+                    // Assigned Courses
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Assigned Courses (${assignedCourses.size})",
+                            style = typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onBackground
+                        )
+                        TextButton(onClick = onNavigateToSchedules) {
+                            Text("View All")
+                        }
+                    }
 
-                if (todaySchedules.isEmpty()) {
-                    Text(text = "No classes scheduled for today", color = Color.Gray, modifier = Modifier.padding(vertical = 16.dp))
-                } else {
-                    todaySchedules.forEach { detailedSchedule ->
-                        ScheduleItem(
-                            title = detailedSchedule.courseName,
-                            time = "${detailedSchedule.schedule.startTime} - ${detailedSchedule.schedule.endTime}",
-                            room = "Year ${detailedSchedule.schedule.year} | ${detailedSchedule.deptName}",
-                            schoolColor
+                    if (isAcademicLoading && assignedCourses.isEmpty()) {
+                        AttendifyLoadingIndicator(
+                            message = "Loading assigned courses…",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small)
+                        )
+                    } else if (assignedCourses.isEmpty()) {
+                        AttendifyEmptyState(
+                            title = "No assigned courses",
+                            message = "Courses assigned to your teaching schedule will appear here.",
+                            icon = Icons.Outlined.School
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.medium)
+                        ) {
+                            assignedCourses.forEach { course ->
+                                AttendifyCard(
+                                    modifier = Modifier
+                                        .width(200.dp)
+                                        .clickable(onClick = onNavigateToSchedules),
+                                    backgroundColor = colors.surface
+                                ) {
+                                    Column(modifier = Modifier.padding(spacing.medium)) {
+                                        Text(
+                                            text = course.name,
+                                            style = typography.titleSmall,
+                                            color = colors.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(spacing.extraSmall))
+                                        Text(
+                                            text = "Year ${course.year} · Sem ${course.semester}",
+                                            style = typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Today's & Upcoming Classes
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (todayClassSummary.ongoingOrUpcoming.isNotEmpty()) "Today's Classes" else "Upcoming Classes",
+                            style = typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onBackground
+                        )
+                        TextButton(onClick = onNavigateToSchedules) {
+                            Text("Weekly")
+                        }
+                    }
+
+                    scheduleSyncError?.let { errorMsg ->
+                        AttendifyFeedbackBanner(message = errorMsg, isError = true)
+                        TextButton(onClick = viewModel::refreshAll) { Text("Retry") }
+                    }
+
+                    if (isAcademicLoading && todayClassSummary.ongoingOrUpcoming.isEmpty() && todayClassSummary.nextDayClasses.isEmpty()) {
+                        AttendifyLoadingIndicator(
+                            message = "Loading schedule…",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small)
+                        )
+                    } else if (todayClassSummary.ongoingOrUpcoming.isNotEmpty()) {
+                        todayClassSummary.ongoingOrUpcoming.forEach { detailed ->
+                            ScheduleItem(
+                                title = detailed.courseName,
+                                time = "${detailed.schedule.startTime} - ${detailed.schedule.endTime}",
+                                room = "Year ${detailed.schedule.year} · ${detailed.deptName}",
+                                onClick = onStartSession
+                            )
+                        }
+                        if (todayClassSummary.completed.isNotEmpty()) {
+                            Text(
+                                text = "${todayClassSummary.completed.size} earlier class(es) completed today.",
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                    } else if (todayClassSummary.nextDayClasses.isNotEmpty()) {
+                        Text(
+                            text = "No remaining classes today. Next scheduled: ${todayClassSummary.nextDayName}",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        todayClassSummary.nextDayClasses.forEach { detailed ->
+                            ScheduleItem(
+                                title = detailed.courseName,
+                                time = "${detailed.schedule.dayOfWeek} · ${detailed.schedule.startTime} - ${detailed.schedule.endTime}",
+                                room = "Year ${detailed.schedule.year} · ${detailed.deptName}",
+                                onClick = onNavigateToSchedules
+                            )
+                        }
+                    } else if (scheduleSyncError == null) {
+                        AttendifyEmptyState(
+                            title = "No classes scheduled",
+                            message = "Your teaching timetable will appear here once assigned.",
+                            icon = Icons.Outlined.EventAvailable
                         )
                     }
                 }
@@ -171,34 +512,76 @@ fun TeacherDashboard(
 
 @Composable
 fun TeacherActionItem(icon: ImageVector, label: String, onClick: () -> Unit = {}) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
-        Surface(modifier = Modifier.size(64.dp), shape = RoundedCornerShape(20.dp), color = Color.White) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Surface(
+            modifier = Modifier.size(56.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = colors.surface
+        ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp), tint = Color(0xFF006064))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(26.dp),
+                    tint = colors.primary
+                )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = label, color = Color.White, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            color = colors.onPrimary,
+            style = MaterialTheme.typography.labelMedium
+        )
     }
 }
 
 @Composable
-fun ScheduleItem(title: String, time: String, room: String, color: Color) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+fun ScheduleItem(
+    title: String,
+    time: String,
+    room: String,
+    highlighted: Boolean = false,
+    onClick: () -> Unit = {}
+) {
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    AttendifyCard(
+        modifier = Modifier.clickable(onClick = onClick),
+        backgroundColor = if (highlighted) colors.primaryContainer.copy(alpha = 0.35f) else colors.surface
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Event, contentDescription = null, tint = color)
+        Row(
+            modifier = Modifier.padding(spacing.medium),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Event, contentDescription = null, tint = colors.onPrimaryContainer)
             }
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(spacing.medium))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = "$time | $room", fontSize = 12.sp, color = Color.Gray)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "$time · $room",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
             }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.LightGray)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
         }
     }
 }

@@ -40,6 +40,10 @@ class ProfileViewModel(
         if (uid.isNullOrBlank()) flowOf(null) else userRepository.getStudentByUserId(uid)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val teacherProfile: StateFlow<com.attendance.attendanceapp.domain.model.Teacher?> = authUid.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(null) else userRepository.getTeacherByUserId(uid)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val departments: StateFlow<List<Department>> = (academicRepository?.getAllDepartments() ?: flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

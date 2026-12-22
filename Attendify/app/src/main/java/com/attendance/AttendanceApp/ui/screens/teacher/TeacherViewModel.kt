@@ -6,56 +6,95 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.attendance.attendanceapp.domain.model.*
-import kotlinx.coroutines.channels.ReceiveChannel
 import com.attendance.attendanceapp.domain.repository.AcademicRepository
 import com.attendance.attendanceapp.domain.repository.AttendanceRepository
+import com.attendance.attendanceapp.domain.repository.NotificationRepository
 import com.attendance.attendanceapp.domain.repository.UserRepository
+import com.attendance.attendanceapp.domain.usecase.TeacherAcademicHelper
+import com.attendance.attendanceapp.ui.screens.common.ReportLoader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
-import com.attendance.attendanceapp.ui.screens.common.ReportLoader
-import java.io.IOException
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
+import java.io.IOException
+import java.util.TimeZone
+import java.util.UUID
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class TeacherViewModel(
     val academicRepository: AcademicRepository,
     val userRepository: UserRepository,
     val attendanceRepository: AttendanceRepository,
-    val notificationRepository: com.attendance.attendanceapp.domain.repository.NotificationRepository
+    val notificationRepository: NotificationRepository,
+    private val nowProvider: () -> Long = { System.currentTimeMillis() },
+    private val timeZone: TimeZone = TimeZone.getDefault(),
+    private val scopeOverride: CoroutineScope? = null
 ) : ViewModel() {
+
+    private val vmScope: CoroutineScope
+        get() = scopeOverride ?: viewModelScope
 
     private val _uiState = mutableStateOf<TeacherUiState>(TeacherUiState.Idle)
     val uiState: State<TeacherUiState> = _uiState
 
     private val authUid: StateFlow<String?> = userRepository.observeAuthUid()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(vmScope, SharingStarted.Eagerly, null)
+
+    private val academicRefreshTrigger = MutableStateFlow(0)
+    private val sessionRefresh = MutableStateFlow(0)
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _refreshError = MutableStateFlow<String?>(null)
+    val refreshError: StateFlow<String?> = _refreshError.asStateFlow()
+
+    private val _isAcademicLoading = MutableStateFlow(true)
+    val isAcademicLoading: StateFlow<Boolean> = _isAcademicLoading.asStateFlow()
 
     val currentUser: StateFlow<User?> = authUid.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(null) else userRepository.getUserById(uid)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    }.stateIn(vmScope, SharingStarted.WhileSubscribed(5000), null)
 
     val reportLoader = ReportLoader(attendanceRepository)
     val attendanceReport = authUid.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(AttendanceReportState.Unavailable("Sign in to view attendance reports."))
         else reportLoader.reports
     }.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), AttendanceReportState.Loading
+        vmScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), AttendanceReportState.Loading
     )
 
-    val departments: StateFlow<List<Department>> = academicRepository.getAllDepartments()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val departments: StateFlow<List<Department>> = academicRefreshTrigger
+        .flatMapLatest { academicRepository.getAllDepartments() }
+        .stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val courses: StateFlow<List<Course>> = academicRepository.getAllCourses()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val courses: StateFlow<List<Course>> = combine(authUid, academicRefreshTrigger) { uid, _ -> uid }
+        .flatMapLatest { uid ->
+            if (uid.isNullOrBlank()) flowOf(emptyList())
+            else academicRepository.getAllCourses()
+        }.stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val scheduleSyncError = academicRepository.scheduleSyncError
 
-    val teacherSchedules: StateFlow<List<Schedule>> = authUid.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else academicRepository.getSchedulesByTeacher(uid)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val teacherSchedules: StateFlow<List<Schedule>> = combine(authUid, academicRefreshTrigger) { uid, _ -> uid }
+        .flatMapLatest { uid ->
+            if (uid.isNullOrBlank()) {
+                _isAcademicLoading.value = false
+                flowOf(emptyList())
+            } else {
+                _isAcademicLoading.value = true
+                academicRepository.getSchedulesByTeacher(uid)
+                    .onEach { _isAcademicLoading.value = false }
+            }
+        }.stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val assignedCourses: StateFlow<List<Course>> = combine(teacherSchedules, courses) { schedules, courseList ->
+        val assignedIds = schedules.map { it.courseId }.toSet()
+        courseList.filter { it.id in assignedIds }.distinctBy { it.id }
+    }.stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val schedulesWithDetails: StateFlow<List<ScheduleWithDetails>> = combine(
         teacherSchedules,
@@ -69,27 +108,26 @@ class TeacherViewModel(
                 deptName = deptList.find { it.id == schedule.departmentId }?.name ?: schedule.departmentId
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val todaySchedules: StateFlow<List<ScheduleWithDetails>> = schedulesWithDetails.map { schedules ->
-        try {
-            val date = Date()
-            val fullDay = SimpleDateFormat("EEEE", Locale.ENGLISH).format(date).trim()
-            val shortDay = SimpleDateFormat("EEE", Locale.ENGLISH).format(date).trim()
-            
-            schedules.filter { 
-                val dbDay = it.schedule.dayOfWeek.trim()
-                dbDay.equals(fullDay, ignoreCase = true) || dbDay.equals(shortDay, ignoreCase = true)
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val todayClassSummary: StateFlow<TeacherAcademicHelper.TodayClassesSummary> = schedulesWithDetails
+        .map { schedules -> TeacherAcademicHelper.partitionTodayClasses(schedules, nowProvider(), timeZone) }
+        .stateIn(
+            vmScope,
+            SharingStarted.WhileSubscribed(5000),
+            TeacherAcademicHelper.TodayClassesSummary(emptyList(), emptyList(), null, emptyList())
+        )
 
-    private val sessionRefresh = MutableStateFlow(0)
+    val todaySchedules: StateFlow<List<ScheduleWithDetails>> = todayClassSummary
+        .map { it.ongoingOrUpcoming + it.completed }
+        .stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val weeklySchedule: StateFlow<List<TeacherAcademicHelper.DayScheduleGroup>> = schedulesWithDetails
+        .map { schedules -> TeacherAcademicHelper.groupWeeklySchedule(schedules, nowProvider(), timeZone) }
+        .stateIn(vmScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val liveSessions = observeSessions(null)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), TeacherSessions.Loading)
+        .stateIn(vmScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), TeacherSessions.Loading)
 
     fun observeSessions(sessionId: String?): Flow<TeacherSessions> =
         combine(authUid, sessionRefresh) { uid, _ -> uid }.flatMapLatest<String?, TeacherSessions> { uid ->
@@ -112,6 +150,34 @@ class TeacherViewModel(
                 }
             }
         }
+
+    fun refreshSessions() {
+        sessionRefresh.update { it + 1 }
+    }
+
+    fun refreshAll() {
+        if (_isRefreshing.value) return
+        vmScope.launch {
+            _isRefreshing.value = true
+            _refreshError.value = null
+            try {
+                val activeUid = authUid.value ?: userRepository.observeAuthUid().first()
+                if (activeUid.isNullOrBlank()) {
+                    _refreshError.value = "Sign in as a teacher to refresh."
+                } else {
+                    sessionRefresh.update { it + 1 }
+                    reportLoader.refresh()
+                    academicRefreshTrigger.update { it + 1 }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _refreshError.value = sessionError(error)
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
 
     fun observeCredential(sessionId: String, refreshes: ReceiveChannel<Int>): Flow<TeacherCredential> =
         observeTeacherCredential(refreshes, SystemClock::elapsedRealtime) { expectedGeneration ->
@@ -158,7 +224,7 @@ class TeacherViewModel(
             return
         }
         _uiState.value = TeacherUiState.Loading
-        viewModelScope.launch {
+        vmScope.launch {
             try {
                 requireCurrentTeacher()
                 val nextState = operation()
@@ -190,7 +256,7 @@ class TeacherViewModel(
     }
 
     fun getCourseNameByScheduleIdFlow(scheduleId: String): Flow<String> {
-        return combine(academicRepository.getAllSchedules(), academicRepository.getAllCourses()) { schedules, courseList ->
+        return combine(teacherSchedules, courses) { schedules, courseList ->
             val schedule = schedules.find { it.scheduleId == scheduleId }
             val courseId = schedule?.courseId ?: ""
             courseList.find { it.id == courseId }?.name ?: courseId.ifEmpty { "Unknown Course" }
@@ -222,22 +288,25 @@ class TeacherViewModel(
 
     init {
         checkNewSchedules()
-        viewModelScope.launch {
+        vmScope.launch {
             authUid.drop(1).collect {
                 pendingStart = null
                 _uiState.value = TeacherUiState.Idle
+                _isRefreshing.value = false
+                _refreshError.value = null
                 reportLoader.reset()
+                sessionRefresh.update { it + 1 }
+                academicRefreshTrigger.update { it + 1 }
             }
         }
     }
 
     private fun checkNewSchedules() {
-        viewModelScope.launch {
+        vmScope.launch {
             try {
                 combine(authUid, teacherSchedules) { uid, schedules -> uid to schedules }
                     .collectLatest { (uid, schedules) ->
                         if (!uid.isNullOrBlank() && schedules.isNotEmpty()) {
-                            // Only notify if no "New Course Assigned" notification exists yet
                             val notificationId = "COURSE_ASSIGNED_$uid"
                             val existing = notificationRepository.getNotificationsByUser(uid).first()
                             val alreadyNotified = existing.any { it.id == notificationId || it.title == "New Course Assigned" }
@@ -272,7 +341,7 @@ data class ScheduleWithDetails(
     val deptName: String
 )
 
-data class JoinedStudent(val name: String, val id: String, val time: String) // Keep for backward compatibility if needed
+data class JoinedStudent(val name: String, val id: String, val time: String)
 
 sealed class TeacherUiState {
     object Idle : TeacherUiState()
@@ -281,6 +350,7 @@ sealed class TeacherUiState {
     data class Error(val message: String) : TeacherUiState()
     data class Finished(val sessionId: String, val status: SessionStatus) : TeacherUiState()
 }
+
 sealed interface TeacherSessions {
     data object Loading : TeacherSessions
     data class Loaded(val sessions: List<TimedSession>) : TeacherSessions
