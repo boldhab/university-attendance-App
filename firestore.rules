@@ -139,6 +139,18 @@ service cloud.firestore {
     }
 
     match /attendance_corrections/{id} { allow read, write: if false; }
+    match /attendance_correction_requests/{id} {
+      allow read: if signedIn() && (
+        resource.data.studentUid == request.auth.uid ||
+        resource.data.teacherUid == request.auth.uid ||
+        admin()
+      );
+      allow write: if false;
+    }
+    match /audit_logs/{id} {
+      allow read: if admin();
+      allow write: if false;
+    }
     match /schedule_locks/{id} { allow read, write: if false; }
 
     match /{document=**} {
