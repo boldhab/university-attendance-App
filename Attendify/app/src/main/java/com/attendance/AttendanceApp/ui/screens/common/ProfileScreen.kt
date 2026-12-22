@@ -20,12 +20,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.domain.model.Student
 import com.attendance.attendanceapp.domain.model.Teacher
 import com.attendance.attendanceapp.domain.model.User
 import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
+import com.attendance.attendanceapp.ui.theme.ThemeMode
+import com.attendance.attendanceapp.ui.theme.ThemePreferenceManager
 
 @Composable
 fun ProfileScreen(
@@ -41,6 +48,8 @@ fun ProfileScreen(
     val spacing = AttendifyThemeDefaults.spacing
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val context = LocalContext.current
+    val themeMode by ThemePreferenceManager.themeMode.collectAsState()
 
     val name = user?.name?.takeIf { it.isNotBlank() } ?: "User Name"
     val email = user?.email?.takeIf { it.isNotBlank() } ?: "No email"
@@ -55,7 +64,7 @@ fun ProfileScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Profile", onBackClick = onNavigateBack)
+        AttendifyTopBar(title = stringResource(R.string.profile_title), onBackClick = onNavigateBack)
 
         Column(
             modifier = Modifier
@@ -82,7 +91,13 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(spacing.medium))
 
-            Text(text = name, style = typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            Text(
+                text = name,
+                style = typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground,
+                modifier = Modifier.semantics { heading() }
+            )
             Text(text = role, style = typography.titleSmall, color = colors.primary, fontWeight = FontWeight.Medium)
             Text(text = email, style = typography.bodyMedium, color = colors.onSurfaceVariant)
 
@@ -94,7 +109,7 @@ fun ProfileScreen(
                         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                     ) {
                         Text(
-                            text = "Academic Identity (Read-only)",
+                            text = stringResource(R.string.profile_student_identity_title),
                             style = typography.labelMedium,
                             color = colors.primary
                         )
@@ -123,7 +138,7 @@ fun ProfileScreen(
                         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                     ) {
                         Text(
-                            text = "Instructor Identity (Read-only)",
+                            text = stringResource(R.string.profile_teacher_identity_title),
                             style = typography.labelMedium,
                             color = colors.primary
                         )
@@ -148,19 +163,54 @@ fun ProfileScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(spacing.large))
+            Spacer(modifier = Modifier.height(spacing.medium))
+
+            // Appearance Theme Selector
+            AttendifyCard(backgroundColor = colors.surface) {
+                Column(
+                    modifier = Modifier.padding(spacing.medium),
+                    verticalArrangement = Arrangement.spacedBy(spacing.small)
+                ) {
+                    Text(
+                        text = stringResource(R.string.appearance_title),
+                        style = typography.labelLarge,
+                        color = colors.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                    ) {
+                        listOf(
+                            ThemeMode.SYSTEM to R.string.appearance_system,
+                            ThemeMode.LIGHT to R.string.appearance_light,
+                            ThemeMode.DARK to R.string.appearance_dark
+                        ).forEach { (mode, labelRes) ->
+                            FilterChip(
+                                selected = themeMode == mode,
+                                onClick = { ThemePreferenceManager.setThemeMode(mode, context) },
+                                label = { Text(stringResource(labelRes)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             // Settings List
-            ProfileOptionItem(Icons.Outlined.Person, "Edit Profile", colors.primary, onClick = onEditProfile)
-            ProfileOptionItem(Icons.Outlined.Notifications, "Notifications", colors.primary, onClick = onNavigateToNotifications)
-            ProfileOptionItem(Icons.Outlined.Security, "Security", colors.primary, onClick = onEditProfile)
+            ProfileOptionItem(Icons.Outlined.Person, stringResource(R.string.profile_edit_option), colors.primary, onClick = onEditProfile)
+            ProfileOptionItem(Icons.Outlined.Notifications, stringResource(R.string.notifications_title), colors.primary, onClick = onNavigateToNotifications)
+            ProfileOptionItem(Icons.Outlined.Security, stringResource(R.string.profile_security_option), colors.primary, onClick = onEditProfile)
+            val helpTitle = stringResource(R.string.profile_help_option)
+            val helpMsg = stringResource(R.string.profile_help_message)
             ProfileOptionItem(
                 Icons.AutoMirrored.Outlined.HelpOutline,
-                "Help & Support",
+                helpTitle,
                 colors.primary,
                 onClick = {
-                    infoDialogTitle = "Help & Support"
-                    infoDialogMessage = "Academic records, department assignments, and enrollments are managed by your institution's administration. Contact your department office for updates."
+                    infoDialogTitle = helpTitle
+                    infoDialogMessage = helpMsg
                 }
             )
 
@@ -169,14 +219,16 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(spacing.medium))
 
             // Danger Zone
-            ProfileOptionItem(Icons.AutoMirrored.Filled.Logout, "Logout", colors.onSurface, onClick = onLogout)
+            ProfileOptionItem(Icons.AutoMirrored.Filled.Logout, stringResource(R.string.profile_logout_option), colors.onSurface, onClick = onLogout)
+            val deactivateTitle = stringResource(R.string.profile_deactivate_option)
+            val deactivateMsg = stringResource(R.string.profile_deactivate_message)
             ProfileOptionItem(
                 Icons.Default.DeleteForever,
-                "Deactivate Account",
+                deactivateTitle,
                 colors.error,
                 onClick = {
-                    infoDialogTitle = "Account Deactivation"
-                    infoDialogMessage = "Account deactivation is managed by your institution's administrator to preserve official attendance records."
+                    infoDialogTitle = deactivateTitle
+                    infoDialogMessage = deactivateMsg
                 }
             )
         }
@@ -194,7 +246,7 @@ fun ProfileScreen(
                 TextButton(onClick = {
                     infoDialogTitle = null
                     infoDialogMessage = null
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.action_ok)) }
             }
         )
     }

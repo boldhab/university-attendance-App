@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +37,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 import com.attendance.attendanceapp.ui.theme.SuccessContainerLight
 import com.attendance.attendanceapp.ui.theme.SuccessGreen
@@ -66,14 +74,16 @@ fun AttendifyTopBar(
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Navigate back",
+                    contentDescription = stringResource(R.string.cd_navigate_back),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
         Text(
             text = title,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
             textAlign = if (onBackClick != null) TextAlign.Center else TextAlign.Start,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground
@@ -126,13 +136,13 @@ fun AttendifyButton(
     val contentColor = if (containerColor == MaterialTheme.colorScheme.primary) {
         MaterialTheme.colorScheme.onPrimary
     } else {
-        Color.White
+        MaterialTheme.colorScheme.onError
     }
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(spacing.buttonHeight),
+            .defaultMinSize(minHeight = spacing.buttonHeight),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -151,7 +161,8 @@ fun AttendifyButton(
         } else {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -193,29 +204,29 @@ fun AttendifyBottomNav(
         NavigationBarItem(
             selected = selectedRoute == "home",
             onClick = { onRouteSelected("home") },
-            icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-            label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
+            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_home), style = MaterialTheme.typography.labelSmall) },
             colors = itemColors
         )
         NavigationBarItem(
             selected = selectedRoute == "attendance",
             onClick = { onRouteSelected("attendance") },
-            icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = "Attendance") },
-            label = { Text("Attendance", style = MaterialTheme.typography.labelSmall) },
+            icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_attendance), style = MaterialTheme.typography.labelSmall) },
             colors = itemColors
         )
         NavigationBarItem(
             selected = selectedRoute == "reports",
             onClick = { onRouteSelected("reports") },
-            icon = { Icon(Icons.Default.BarChart, contentDescription = "Reports") },
-            label = { Text("Reports", style = MaterialTheme.typography.labelSmall) },
+            icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_reports), style = MaterialTheme.typography.labelSmall) },
             colors = itemColors
         )
         NavigationBarItem(
             selected = selectedRoute == "profile",
             onClick = { onRouteSelected("profile") },
-            icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
-            label = { Text("Profile", style = MaterialTheme.typography.labelSmall) },
+            icon = { Icon(Icons.Default.Person, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_profile), style = MaterialTheme.typography.labelSmall) },
             colors = itemColors
         )
     }
@@ -242,7 +253,9 @@ fun AttendifyFeedbackBanner(
     val icon = if (isError) Icons.Default.ErrorOutline else Icons.Default.CheckCircle
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.small,
         color = containerColor
     ) {
@@ -255,7 +268,7 @@ fun AttendifyFeedbackBanner(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = if (isError) "Error" else "Success",
+                contentDescription = stringResource(if (isError) R.string.cd_error else R.string.cd_success),
                 tint = contentColor,
                 modifier = Modifier.size(spacing.iconSmall)
             )
@@ -328,5 +341,25 @@ fun AttendifyEmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+fun AttendifyErrorState(
+    message: String,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null
+) {
+    val spacing = AttendifyThemeDefaults.spacing
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.small)
+    ) {
+        AttendifyFeedbackBanner(message = message, isError = true)
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
     }
 }

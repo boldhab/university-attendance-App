@@ -56,7 +56,10 @@ fun AttendanceListScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Session Attendance", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.session_attendance_title),
+            onBackClick = onNavigateBack
+        )
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -87,7 +90,7 @@ fun AttendanceListScreen(
                             AttendifyFeedbackBanner(message = currentState.message, isError = true)
                             Spacer(modifier = Modifier.height(spacing.small))
                             Button(onClick = viewModel.reportLoader::refresh) {
-                                Text("Retry")
+                                Text(androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.action_retry))
                             }
                         }
                     }
@@ -102,7 +105,9 @@ fun AttendanceListScreen(
                                 verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                             ) {
                                 Text(
-                                    text = report.courseName ?: "Attendance Session",
+                                    text = report.courseName ?: androidx.compose.ui.res.stringResource(
+                                        com.attendance.attendanceapp.R.string.attendance_session_title
+                                    ),
                                     style = typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.onPrimaryContainer

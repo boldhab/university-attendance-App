@@ -59,7 +59,10 @@ fun StudentCourseSchedulesScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Courses & Schedule", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.courses_and_schedule_title),
+            onBackClick = onNavigateBack
+        )
 
         scheduleError?.let { errorMsg ->
             Column(modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)) {

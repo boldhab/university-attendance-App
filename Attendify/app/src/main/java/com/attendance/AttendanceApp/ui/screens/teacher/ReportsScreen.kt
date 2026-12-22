@@ -28,7 +28,10 @@ fun TeacherReportsScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Attendance Reports", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.attendance_reports_title),
+            onBackClick = onNavigateBack
+        )
         TabRow(
             selectedTabIndex = if (sessions) 1 else 0,
             containerColor = colors.surface,
