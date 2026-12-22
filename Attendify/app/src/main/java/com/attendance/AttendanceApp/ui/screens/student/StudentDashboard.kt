@@ -24,9 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.attendance.attendanceapp.R
 import com.attendance.attendanceapp.domain.model.AttendanceReportState
 import com.attendance.attendanceapp.domain.model.AttendanceStatus
 import com.attendance.attendanceapp.domain.usecase.StudentAcademicHelper
@@ -122,7 +127,7 @@ fun StudentDashboard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Welcome back,",
+                                    text = stringResource(R.string.welcome_back),
                                     color = colors.onPrimary.copy(alpha = 0.85f),
                                     style = typography.bodyMedium
                                 )
@@ -131,7 +136,7 @@ fun StudentDashboard(
                                     color = colors.onPrimary,
                                     style = typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (profile != null) {
@@ -185,7 +190,7 @@ fun StudentDashboard(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Logout,
-                                        contentDescription = "Logout",
+                                        contentDescription = stringResource(R.string.cd_logout),
                                         tint = colors.onPrimary
                                     )
                                 }
@@ -235,7 +240,7 @@ fun StudentDashboard(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.QrCodeScanner,
-                                        contentDescription = "Scan QR Attendance",
+                                        contentDescription = null,
                                         tint = colors.onPrimaryContainer
                                     )
                                 }
@@ -243,18 +248,18 @@ fun StudentDashboard(
                             Spacer(modifier = Modifier.width(spacing.medium))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Mark Attendance",
+                                    text = stringResource(R.string.mark_attendance_title),
                                     style = typography.titleMedium,
                                     color = colors.onSurface
                                 )
                                 Text(
-                                    text = "Scan session QR or enter code manually",
+                                    text = stringResource(R.string.mark_attendance_subtitle),
                                     style = typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             }
                             FilledTonalButton(onClick = onNavigateToScan) {
-                                Text("Scan")
+                                Text(stringResource(R.string.scan_action))
                             }
                         }
                     }
@@ -268,17 +273,15 @@ fun StudentDashboard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Overall attendance · provisional",
+                                    text = stringResource(R.string.overall_attendance_provisional),
                                     color = colors.onPrimaryContainer,
-                                    style = typography.labelLarge
+                                    style = typography.labelLarge,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                IconButton(
-                                    onClick = viewModel::refreshAll,
-                                    modifier = Modifier.size(32.dp)
-                                ) {
+                                IconButton(onClick = viewModel::refreshAll) {
                                     Icon(
                                         Icons.Default.Refresh,
-                                        contentDescription = "Refresh attendance",
+                                        contentDescription = stringResource(R.string.cd_refresh),
                                         tint = colors.onPrimaryContainer
                                     )
                                 }
@@ -289,7 +292,7 @@ fun StudentDashboard(
                             when (val state = reportState) {
                                 AttendanceReportState.Loading -> {
                                     AttendifyLoadingIndicator(
-                                        message = "Loading attendance summary…",
+                                        message = stringResource(R.string.loading_attendance_summary),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = spacing.small)
@@ -376,7 +379,7 @@ fun StudentDashboard(
                                 ),
                                 shape = MaterialTheme.shapes.medium
                             ) {
-                                Text("See Full Attendance Report")
+                                Text(stringResource(R.string.see_full_attendance_report))
                                 Spacer(modifier = Modifier.width(spacing.small))
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForward,
@@ -428,7 +431,11 @@ fun StudentDashboard(
                         }
                         if (todayClasses.completed.isNotEmpty()) {
                             Text(
-                                text = "${todayClasses.completed.size} earlier class(es) completed today.",
+                                text = pluralStringResource(
+                                    R.plurals.completed_classes_today,
+                                    todayClasses.completed.size,
+                                    todayClasses.completed.size
+                                ),
                                 style = typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -466,7 +473,7 @@ fun StudentDashboard(
                     // Enrolled Courses Summary
                     SectionHeader(
                         title = "Enrolled Courses (${studentCourses.size})",
-                        actionLabel = "View All",
+                        actionLabel = stringResource(R.string.action_view_all),
                         onActionClick = onViewCourses
                     )
 
@@ -520,7 +527,7 @@ fun StudentDashboard(
                     // Recent Attendance
                     SectionHeader(
                         title = "Recent Attendance",
-                        actionLabel = "View All",
+                        actionLabel = stringResource(R.string.action_view_all),
                         onActionClick = onViewHistory
                     )
 
@@ -581,7 +588,8 @@ private fun SectionHeader(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
         )
         TextButton(onClick = onActionClick) {
             Text(actionLabel)

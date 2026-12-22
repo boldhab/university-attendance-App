@@ -55,7 +55,10 @@ fun EditProfileScreen(
             .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Edit Profile", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.profile_edit_title),
+            onBackClick = onNavigateBack
+        )
 
         Column(
             modifier = Modifier
@@ -285,7 +288,7 @@ fun EditProfileScreen(
             val passwordChanged = newPassword.isNotBlank() || confirmPassword.isNotBlank()
 
             AttendifyButton(
-                text = "Save Changes",
+                text = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.action_save_changes),
                 isLoading = uiState is ProfileUiState.Loading,
                 enabled = (nameChanged || passwordChanged) && uiState !is ProfileUiState.Loading,
                 onClick = {

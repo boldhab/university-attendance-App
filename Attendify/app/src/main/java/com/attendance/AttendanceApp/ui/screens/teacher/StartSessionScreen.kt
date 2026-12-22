@@ -3,22 +3,18 @@ package com.attendance.attendanceapp.ui.screens.teacher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.attendance.attendanceapp.ui.screens.auth.AuthDropdownField
-import com.attendance.attendanceapp.ui.screens.common.AttendifyTopBar
+import com.attendance.attendanceapp.ui.screens.common.*
+import com.attendance.attendanceapp.ui.theme.AttendifyThemeDefaults
 
 @Composable
 fun StartSessionScreen(
@@ -26,22 +22,29 @@ fun StartSessionScreen(
     onNavigateBack: () -> Unit,
     onSessionStarted: (String) -> Unit
 ) {
-    val schoolColor = Color(0xFF006064)
-    
+    val spacing = AttendifyThemeDefaults.spacing
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
     val allSchedules by viewModel.schedulesWithDetails.collectAsState()
+    val isAcademicLoading by viewModel.isAcademicLoading.collectAsState()
+    val scheduleError by viewModel.scheduleSyncError.collectAsState()
     val uiState by viewModel.uiState
-    
+
     var selectedScheduleId by rememberSaveable { mutableStateOf("") }
     var scheduleExpanded by remember { mutableStateOf(false) }
-    var durationMinutes by rememberSaveable { mutableStateOf(15f) }
-    var maxStudents by rememberSaveable { mutableStateOf(0f) }
-    
-    val scheduleNames = allSchedules.map { "${it.courseName} (${it.schedule.startTime} - ${it.schedule.dayOfWeek})" }
+    var durationMinutes by rememberSaveable { mutableFloatStateOf(15f) }
+    var maxStudents by rememberSaveable { mutableFloatStateOf(0f) }
+
+    val scheduleOptions = allSchedules.map {
+        "${it.courseName} (${it.schedule.dayOfWeek} · ${it.schedule.startTime})"
+    }
+    val selectedSchedule = allSchedules.find { it.schedule.scheduleId == selectedScheduleId }
 
     LaunchedEffect(uiState) {
-        if (uiState is TeacherUiState.Success && (uiState as TeacherUiState.Success).sessionId.isNotEmpty()) {
-            // New session successfully created
-            onSessionStarted((uiState as TeacherUiState.Success).sessionId)
+        val current = uiState
+        if (current is TeacherUiState.Success && current.sessionId.isNotEmpty()) {
+            onSessionStarted(current.sessionId)
             viewModel.resetState()
         }
     }
@@ -49,136 +52,162 @@ fun StartSessionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(colors.background)
             .statusBarsPadding()
     ) {
-        AttendifyTopBar(title = "Start Attendance", onBackClick = onNavigateBack)
+        AttendifyTopBar(
+            title = androidx.compose.ui.res.stringResource(com.attendance.attendanceapp.R.string.start_attendance_title),
+            onBackClick = onNavigateBack
+        )
 
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-            color = Color.White
-        ) {
+        AttendifySurface {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.Start
             ) {
                 Text(
                     text = "Start Session",
-                    fontSize = 24.sp,
+                    style = typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    color = colors.onSurface
                 )
                 Text(
-                    text = "Select an assigned schedule and duration to generate a QR code.",
-                    fontSize = 16.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 32.dp)
+                    text = "Select an assigned schedule and duration to generate an authoritative QR session.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.extraSmall, bottom = spacing.large)
                 )
 
-                if (allSchedules.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                        Text("No courses assigned to you yet.", color = Color.Gray)
-                    }
-                } else {
-                    AuthDropdownField(
-                        label = "Select Schedule",
-                        selectedOption = allSchedules.find { it.schedule.scheduleId == selectedScheduleId }?.let { "${it.courseName} (${it.schedule.startTime})" } ?: "",
-                        expanded = scheduleExpanded,
-                        onExpandedChange = { scheduleExpanded = it },
-                        options = scheduleNames,
-                        onOptionSelected = { name ->
-                            selectedScheduleId = allSchedules.find { "${it.courseName} (${it.schedule.startTime} - ${it.schedule.dayOfWeek})" == name }?.schedule?.scheduleId ?: ""
-                        },
-                        leadingIcon = Icons.Outlined.Event
-                    )
+                scheduleError?.let { errorMsg ->
+                    AttendifyFeedbackBanner(message = errorMsg, isError = true)
+                    Spacer(modifier = Modifier.height(spacing.small))
+                }
 
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    Text(
-                        text = "Session Duration: ${durationMinutes.toInt()} minutes",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.Black
-                    )
-                    
-                    Slider(
-                        value = durationMinutes,
-                        onValueChange = { durationMinutes = it },
-                        valueRange = 1f..120f,
-                        steps = 118,
-                        colors = SliderDefaults.colors(
-                            thumbColor = schoolColor,
-                            activeTrackColor = schoolColor,
-                            inactiveTrackColor = schoolColor.copy(alpha = 0.2f)
-                        )
-                    )
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("1m", fontSize = 12.sp, color = Color.Gray)
-                        Text("120m", fontSize = 12.sp, color = Color.Gray)
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-                    
-                    Text(
-                        text = "Max Students (0 = No Limit): ${maxStudents.toInt()}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.Black
-                    )
-                    
-                    Slider(
-                        value = maxStudents,
-                        onValueChange = { maxStudents = it },
-                        valueRange = 0f..200f,
-                        steps = 199,
-                        colors = SliderDefaults.colors(
-                            thumbColor = schoolColor,
-                            activeTrackColor = schoolColor,
-                            inactiveTrackColor = schoolColor.copy(alpha = 0.2f)
-                        )
-                    )
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("No Limit", fontSize = 12.sp, color = Color.Gray)
-                        Text("200", fontSize = 12.sp, color = Color.Gray)
-                    }
-
-                    Spacer(modifier = Modifier.height(40.dp))
-
-                    if (uiState is TeacherUiState.Error) {
-                        Text(
-                            text = (uiState as TeacherUiState.Error).message,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(bottom = 16.dp)
+                when {
+                    isAcademicLoading && allSchedules.isEmpty() -> {
+                        AttendifyLoadingIndicator(
+                            message = "Loading your assigned schedules…",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = spacing.extraLarge)
                         )
                     }
+                    allSchedules.isEmpty() -> {
+                        AttendifyEmptyState(
+                            title = "No assigned schedules",
+                            message = "Only courses assigned to your teaching schedule can start attendance sessions.",
+                            icon = Icons.Outlined.Event
+                        )
+                    }
+                    else -> {
+                        AuthDropdownField(
+                            label = "Select Assigned Schedule",
+                            selectedOption = selectedSchedule?.let {
+                                "${it.courseName} (${it.schedule.dayOfWeek} · ${it.schedule.startTime})"
+                            } ?: "",
+                            expanded = scheduleExpanded,
+                            onExpandedChange = { scheduleExpanded = it },
+                            options = scheduleOptions,
+                            onOptionSelected = { label ->
+                                selectedScheduleId = allSchedules.find {
+                                    "${it.courseName} (${it.schedule.dayOfWeek} · ${it.schedule.startTime})" == label
+                                }?.schedule?.scheduleId ?: ""
+                            },
+                            leadingIcon = Icons.Outlined.Event
+                        )
 
-                    Button(
-                        onClick = { viewModel.startSession(selectedScheduleId, durationMinutes.toInt(), maxStudents.toInt()) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = schoolColor),
-                        shape = RoundedCornerShape(16.dp),
-                        enabled = selectedScheduleId.isNotEmpty() && uiState !is TeacherUiState.Loading
-                    ) {
-                        if (uiState is TeacherUiState.Loading) {
-                            Text("Starting session…", color = Color.White)
-                        } else {
-                            Text("Generate QR Code", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (selectedSchedule != null) {
+                            Spacer(modifier = Modifier.height(spacing.medium))
+                            AttendifyCard(backgroundColor = colors.primaryContainer.copy(alpha = 0.4f)) {
+                                Column(modifier = Modifier.padding(spacing.medium)) {
+                                    Text(
+                                        text = selectedSchedule.courseName,
+                                        style = typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface
+                                    )
+                                    Text(
+                                        text = "${selectedSchedule.deptName} · Year ${selectedSchedule.schedule.year} · Sem ${selectedSchedule.schedule.semester}",
+                                        style = typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${selectedSchedule.schedule.dayOfWeek} · ${selectedSchedule.schedule.startTime} - ${selectedSchedule.schedule.endTime}",
+                                        style = typography.labelMedium,
+                                        color = colors.primary
+                                    )
+                                }
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(spacing.large))
+
+                        Text(
+                            text = "Session Duration: ${durationMinutes.toInt()} minutes",
+                            style = typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurface
+                        )
+                        Slider(
+                            value = durationMinutes,
+                            onValueChange = { durationMinutes = it },
+                            valueRange = 1f..120f,
+                            steps = 118
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("1m", style = typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text("120m", style = typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.large))
+
+                        Text(
+                            text = "Max Students (0 = No Limit): ${maxStudents.toInt()}",
+                            style = typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurface
+                        )
+                        Slider(
+                            value = maxStudents,
+                            onValueChange = { maxStudents = it },
+                            valueRange = 0f..200f,
+                            steps = 199
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("No Limit", style = typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text("200", style = typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.large))
+
+                        if (uiState is TeacherUiState.Error) {
+                            AttendifyFeedbackBanner(
+                                message = (uiState as TeacherUiState.Error).message,
+                                isError = true
+                            )
+                            Spacer(modifier = Modifier.height(spacing.medium))
+                        }
+
+                        AttendifyButton(
+                            text = "Generate QR Code",
+                            isLoading = uiState is TeacherUiState.Loading,
+                            enabled = selectedScheduleId.isNotEmpty() && uiState !is TeacherUiState.Loading,
+                            onClick = {
+                                viewModel.startSession(
+                                    scheduleId = selectedScheduleId,
+                                    durationMinutes = durationMinutes.toInt(),
+                                    maxStudents = maxStudents.toInt()
+                                )
+                            }
+                        )
                     }
                 }
             }

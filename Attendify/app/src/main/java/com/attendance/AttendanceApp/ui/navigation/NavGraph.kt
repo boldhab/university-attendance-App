@@ -727,6 +727,11 @@ fun NavGraph(navController: NavHostController) {
                     QRDisplayScreen(
                         viewModel = vm,
                         sessionId = sessionId,
+                        onViewAttendanceList = {
+                            navController.navigate(
+                                Screen.AttendanceList.createRoute(sessionId)
+                            )
+                        },
                         onClose = {
                             navController.popBackStack()
                         }
@@ -837,12 +842,15 @@ fun NavGraph(navController: NavHostController) {
 
                 val user by pVm.currentUser.collectAsState()
                 val student by pVm.studentProfile.collectAsState()
+                val teacher by pVm.teacherProfile.collectAsState()
                 val depts by pVm.departments.collectAsState()
-                val deptName = depts.find { it.id == student?.departmentId }?.name
+                val deptId = student?.departmentId ?: teacher?.departmentId
+                val deptName = depts.find { it.id == deptId }?.name
 
                 ProfileScreen(
                     user = user,
                     student = student,
+                    teacher = teacher,
                     departmentName = deptName,
 
                     onEditProfile = {
