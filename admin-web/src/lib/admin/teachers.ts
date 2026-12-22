@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { FieldValue, getAdminAuth, type Query } from "@/lib/firebase/admin";
 import { adminTransaction, type requireAdmin } from "./session";
+import { writeAdminAuditLogInTransaction } from "./audit";
 import { AdminFailure } from "./failure";
 import { requestRecovery } from "./firebase-password";
 
@@ -188,6 +189,12 @@ export async function provisionTeacher(admin: Admin, raw: unknown) {
         state: "complete",
         completedAt: stamp(),
         updatedAt: stamp(),
+      });
+      writeAdminAuditLogInTransaction(tx, admin, {
+        action: "TEACHER_PROVISIONED",
+        targetType: "user",
+        targetId: uid,
+        summary: { departmentId: input.departmentId },
       });
     });
   }
@@ -386,6 +393,12 @@ export async function mutateTeacher(admin: Admin, raw: unknown) {
         teacherRevision: input.revision + 1,
         updatedAt: stamp(),
         updatedByUid: admin.account.uid,
+      });
+      writeAdminAuditLogInTransaction(tx, admin, {
+        action: "TEACHER_PROFILE_UPDATED",
+        targetType: "user",
+        targetId: body.teacherUid,
+        summary: { operation: body.operation, departmentId: input.departmentId },
       });
       tx.update(profileRef, {
         teacherId: input.teacherId,
