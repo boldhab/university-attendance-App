@@ -28,7 +28,21 @@ const assets = new Map([
   ],
   ["/qrcode.mjs", ["qrcode.mjs", "text/javascript; charset=utf-8"]],
 ]);
-const upstream = "http://127.0.0.1:5001/demo-attendify/us-central1/";
+function resolveProjectorUpstream(env = process.env) {
+  if (env.ATTENDIFY_DATA_MODE === "online") {
+    if (!env.ATTENDIFY_PROJECTOR_UPSTREAM) {
+      throw new Error("Online projector requires an explicit ATTENDIFY_PROJECTOR_UPSTREAM.");
+    }
+    const parsed = new URL(env.ATTENDIFY_PROJECTOR_UPSTREAM);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("ATTENDIFY_PROJECTOR_UPSTREAM must use http or https.");
+    }
+    return parsed.href.endsWith("/") ? parsed.href : `${parsed.href}/`;
+  }
+  return "http://127.0.0.1:5001/demo-attendify/us-central1/";
+}
+
+const upstream = resolveProjectorUpstream();
 const backendErrors = new Set([
   "projection_invalid",
   "projection_revoked",
@@ -222,14 +236,27 @@ export function createProjectorServer(origin) {
   return server;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (process.env.ATTENDIFY_ENV !== "emulator")
-    throw new Error("Set ATTENDIFY_ENV=emulator to start the local projector.");
-  const port = Number(process.env.ATTENDIFY_PROJECTOR_PORT ?? "3210");
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+function resolveProjectorStartupConfig(env = process.env) {
+  if (env.ATTENDIFY_DATA_MODE !== "online" && env.ATTENDIFY_ENV !== "emulator") {
+    throw new Error(
+      "Set ATTENDIFY_ENV=emulator or ATTENDIFY_DATA_MODE=online to start the local projector.",
+    );
+  }
+  const port = Number(env.ATTENDIFY_PROJECTOR_PORT ?? "3210");
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error("Invalid local projector port.");
-  const origin = `http://127.0.0.1:${port}`;
-  createProjectorServer(origin).listen(port, "127.0.0.1", () =>
+  }
+  const upstreamUrl = resolveProjectorUpstream(env);
+  const host = "127.0.0.1";
+  const origin = `http://${host}:${port}`;
+  return { host, port, origin, upstream: upstreamUrl };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { host, port, origin } = resolveProjectorStartupConfig(process.env);
+  createProjectorServer(origin).listen(port, host, () =>
     process.stdout.write(`Attendify projector listening on ${origin}\n`),
   );
 }
+
+export { resolveProjectorStartupConfig, resolveProjectorUpstream };

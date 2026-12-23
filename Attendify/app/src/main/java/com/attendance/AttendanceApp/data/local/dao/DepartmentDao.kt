@@ -31,4 +31,7 @@ interface DepartmentDao {
 
     @Query("DELETE FROM departments WHERE id = :id")
     suspend fun deleteDepartmentById(id: String)
+
+    @Query("DELETE FROM departments")
+    suspend fun deleteAll()
 }

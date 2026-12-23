@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: ["127.0.0.1"],
   // Use the TypeScript API: the CLI configuration parser fails on this toolchain.
   // Type checking remains enabled during every production build.
   experimental: { useTypeScriptCli: false },

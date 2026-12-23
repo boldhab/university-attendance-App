@@ -140,11 +140,11 @@ service cloud.firestore {
 
     match /attendance_corrections/{id} { allow read, write: if false; }
     match /attendance_correction_requests/{id} {
-      allow read: if signedIn() && (
-        resource.data.studentUid == request.auth.uid ||
-        resource.data.teacherUid == request.auth.uid ||
-        admin()
-      );
+      allow read: if admin() ||
+        (activeRole(['student']) &&
+          resource.data.studentUid == request.auth.uid) ||
+        (activeRole(['teacher']) &&
+          resource.data.teacherUid == request.auth.uid);
       allow write: if false;
     }
     match /audit_logs/{id} {

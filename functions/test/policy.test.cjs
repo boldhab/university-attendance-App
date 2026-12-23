@@ -48,3 +48,25 @@ test('account policy enum values match the shared v1 contract', () => {
   assert.deepEqual(roles, enums.role);
   assert.deepEqual(statuses, enums.accountStatus);
 });
+
+test('resolveFunctionsEnvironment supports emulator and online modes and rejects mixed configs', () => {
+  const { resolveFunctionsEnvironment } = require('../lib/policy');
+  const demo = {
+    FUNCTIONS_EMULATOR: 'true', GCLOUD_PROJECT: 'demo-attendify',
+    FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+  };
+  assert.deepEqual(resolveFunctionsEnvironment(demo), { mode: 'emulator', projectId: 'demo-attendify' });
+  assert.deepEqual(resolveFunctionsEnvironment({ GCLOUD_PROJECT: 'attendify-219da' }), {
+    mode: 'online', projectId: 'attendify-219da',
+  });
+  assert.deepEqual(resolveFunctionsEnvironment({ FIREBASE_CONFIG: JSON.stringify({ projectId: 'attendify-219da' }) }), {
+    mode: 'online', projectId: 'attendify-219da',
+  });
+  for (const invalid of [
+    {},
+    { GCLOUD_PROJECT: 'demo-attendify' },
+    { GCLOUD_PROJECT: 'attendify-219da', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' },
+  ]) {
+    assert.throws(() => resolveFunctionsEnvironment(invalid), codes('service_unavailable'));
+  }
+});

@@ -1,0 +1,105 @@
+export const schedules = [
+  {
+    id: "sched-cs101-mon",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    periodId: "period-2026-fall",
+    departmentId: "dept-cs",
+    year: "1",
+    semester: "1",
+    teacherUid: "seed-teacher-1",
+    dayOfWeek: "Monday",
+    startTime: "09:00",
+    endTime: "10:30",
+    room: "Room 301",
+    status: "active",
+  },
+  {
+    id: "sched-cs204-tue",
+    courseId: "course-cs204",
+    sectionId: "sec-cs204-a",
+    periodId: "period-2026-fall",
+    departmentId: "dept-cs",
+    year: "2",
+    semester: "1",
+    teacherUid: "seed-teacher-1",
+    dayOfWeek: "Tuesday",
+    startTime: "11:00",
+    endTime: "12:30",
+    room: "Room 205",
+    status: "active",
+  },
+];
+
+export const attendanceSessions = [
+  {
+    id: "sess-cs101-past",
+    scheduleId: "sched-cs101-mon",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    periodId: "period-2026-fall",
+    departmentId: "dept-cs",
+    teacherUid: "seed-teacher-1",
+    status: "closed",
+  },
+  {
+    id: "sess-cs204-live",
+    scheduleId: "sched-cs204-tue",
+    courseId: "course-cs204",
+    sectionId: "sec-cs204-a",
+    periodId: "period-2026-fall",
+    departmentId: "dept-cs",
+    teacherUid: "seed-teacher-1",
+    status: "active",
+  },
+];
+
+export const attendanceRecords = [
+  {
+    id: "rec-sess-cs101-past-student1",
+    sessionId: "sess-cs101-past",
+    studentUid: "seed-student-1",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    status: "present",
+  },
+  {
+    id: "rec-sess-cs101-past-student2",
+    sessionId: "sess-cs101-past",
+    studentUid: "seed-student-2",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    status: "late",
+  },
+  {
+    id: "rec-sess-cs204-live-student2",
+    sessionId: "sess-cs204-live",
+    studentUid: "seed-student-2",
+    courseId: "course-cs204",
+    sectionId: "sec-cs204-a",
+    status: "present",
+  },
+];
+
+export const correctionRequests = [
+  {
+    id: "corr-req-1",
+    sessionId: "sess-cs101-past",
+    recordId: "rec-sess-cs101-past-student2",
+    studentUid: "seed-student-2",
+    teacherUid: "seed-teacher-1",
+    requestedStatus: "present",
+    reason: "Arrived 2 minutes before roll call closed.",
+    status: "pending",
+  },
+  {
+    id: "corr-req-2",
+    sessionId: "sess-cs101-past",
+    recordId: "rec-sess-cs101-past-student1",
+    studentUid: "seed-student-1",
+    teacherUid: "seed-teacher-1",
+    requestedStatus: "present",
+    reason: "QR scan timed out on first attempt.",
+    status: "approved",
+  },
+];

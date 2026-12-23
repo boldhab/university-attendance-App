@@ -15,12 +15,15 @@ const browser = globalThis as typeof globalThis & {
 };
 
 function initialize(config: ReturnType<typeof browserFirebaseConfig>) {
-  const app = initializeApp(config, "attendify-admin-browser");
+  const { mode, ...firebaseOptions } = config;
+  const app = initializeApp(firebaseOptions, "attendify-admin-browser");
   try {
     const auth = initializeAuth(app, { persistence: inMemoryPersistence });
-    connectAuthEmulator(auth, `http://${authHost}`);
     const firestore = getFirestore(app);
-    connectFirestoreEmulator(firestore, "127.0.0.1", 8080);
+    if (mode === "emulator") {
+      connectAuthEmulator(auth, `http://${authHost}`);
+      connectFirestoreEmulator(firestore, "127.0.0.1", 8080);
+    }
     return { auth, firestore };
   } catch (error) {
     void deleteApp(app);
