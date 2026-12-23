@@ -50,7 +50,7 @@ interface CorrectionRepository {
 
 class CorrectionRepositoryImpl(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val baseUrl: String = "https://us-central1-demo-attendify.cloudfunctions.net"
+    private val baseUrl: String = com.attendance.attendanceapp.BuildConfig.FUNCTIONS_BASE_URL
 ) : CorrectionRepository {
 
     override suspend fun submitCorrectionRequest(

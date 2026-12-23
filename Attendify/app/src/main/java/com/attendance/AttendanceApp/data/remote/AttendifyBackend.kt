@@ -19,11 +19,9 @@ internal suspend fun callDemoBackend(
     caller: FirebaseUser? = null,
     body: JSONObject? = null
 ): JSONObject {
-    val host = BuildConfig.EMULATOR_HOST
-    check(host.isNotEmpty()) { "Demo backend unavailable in this build" }
     val token = caller?.let { checkNotNull(it.getIdToken(false).await().token) }
     return withContext(Dispatchers.IO) {
-        val endpoint = URL("http://$host:5001/demo-attendify/us-central1/$operation")
+        val endpoint = URL("${BuildConfig.FUNCTIONS_BASE_URL}/$operation")
         val connection = endpoint.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = if (body == null) "GET" else "POST"

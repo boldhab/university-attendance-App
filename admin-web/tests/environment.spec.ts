@@ -8,6 +8,8 @@ import {
 import {
   browserFirebaseConfig,
   demoProject,
+  onlineAuthEndpoint,
+  serverFirebaseAuthConfig,
   serverFirebaseProject,
 } from "../src/lib/firebase/environment";
 import contract from "../../docs/architecture/schema-v1.json";
@@ -32,7 +34,7 @@ test("browser Firebase is opt-in and cannot use an external project or emulator 
     demoProject,
   );
   expect(() => browserFirebaseConfig({}, "localhost")).toThrow(
-    "explicit emulator mode",
+    "explicit emulator or online mode",
   );
   expect(() => browserFirebaseConfig(browserEnv, "example.test")).toThrow(
     "loopback",
@@ -69,7 +71,9 @@ test("browser Firebase is opt-in and cannot use an external project or emulator 
 
 test("Admin Firebase requires both emulator hosts and rejects credential overrides", () => {
   expect(serverFirebaseProject(serverEnv)).toBe(demoProject);
-  expect(() => serverFirebaseProject({})).toThrow("explicit demo mode");
+  expect(() => serverFirebaseProject({})).toThrow(
+    "explicit emulator or online mode",
+  );
   expect(() =>
     serverFirebaseProject({ ...serverEnv, FIRESTORE_EMULATOR_HOST: undefined }),
   ).toThrow("both loopback emulators");
@@ -85,6 +89,55 @@ test("Admin Firebase requires both emulator hosts and rejects credential overrid
   expect(() =>
     serverFirebaseProject({ ...serverEnv, FIREBASE_CONFIG: "{}" }),
   ).toThrow("credential overrides");
+});
+
+test("serverFirebaseAuthConfig selects emulator or online endpoints and rejects invalid config", () => {
+  expect(serverFirebaseAuthConfig(serverEnv)).toEqual({
+    mode: "emulator",
+    projectId: demoProject,
+    endpoint: "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts",
+    apiKey: "demo-web-api",
+  });
+
+  const onlineServerEnv = {
+    ATTENDIFY_DATA_MODE: "online",
+    FIREBASE_PROJECT_ID: "attendify-e8b91",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "synthetic-online-api-key",
+  };
+  expect(serverFirebaseAuthConfig(onlineServerEnv)).toEqual({
+    mode: "online",
+    projectId: "attendify-e8b91",
+    endpoint: onlineAuthEndpoint,
+    apiKey: "synthetic-online-api-key",
+  });
+
+  expect(() => serverFirebaseAuthConfig({})).toThrow(
+    "explicit emulator or online mode",
+  );
+  expect(() =>
+    serverFirebaseAuthConfig({
+      ...onlineServerEnv,
+      NEXT_PUBLIC_FIREBASE_API_KEY: undefined,
+    }),
+  ).toThrow("NEXT_PUBLIC_FIREBASE_API_KEY");
+  expect(() =>
+    serverFirebaseAuthConfig({
+      ...onlineServerEnv,
+      NEXT_PUBLIC_FIREBASE_API_KEY: "demo-web-api",
+    }),
+  ).toThrow("NEXT_PUBLIC_FIREBASE_API_KEY");
+  expect(() =>
+    serverFirebaseAuthConfig({
+      ...onlineServerEnv,
+      FIREBASE_PROJECT_ID: demoProject,
+    }),
+  ).toThrow("non-demo FIREBASE_PROJECT_ID");
+  expect(() =>
+    serverFirebaseAuthConfig({
+      ...onlineServerEnv,
+      FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
+    }),
+  ).toThrow("must not set emulator hosts");
 });
 
 test("API validators match ATT-16 and reject unknown authorization values", () => {

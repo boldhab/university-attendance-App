@@ -28,21 +28,129 @@ import com.attendance.attendanceapp.domain.model.Section
 import com.attendance.attendanceapp.domain.repository.AcademicRepository
 import com.attendance.attendanceapp.data.local.db.FirebaseManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+
+interface AcademicCacheOwnerStore {
+    fun getOwnerUid(): String?
+    fun setOwnerUid(uid: String?)
+}
+
+class InMemoryCacheOwnerStore : AcademicCacheOwnerStore {
+    @Volatile
+    private var ownerUid: String? = null
+    override fun getOwnerUid(): String? = ownerUid
+    override fun setOwnerUid(uid: String?) {
+        ownerUid = uid
+    }
+}
+
+class SharedPreferencesCacheOwnerStore(context: android.content.Context) : AcademicCacheOwnerStore {
+    private val prefs = context.getSharedPreferences("attendify_academic_cache", android.content.Context.MODE_PRIVATE)
+    override fun getOwnerUid(): String? = prefs.getString("cache_owner_uid", null)
+    override fun setOwnerUid(uid: String?) {
+        prefs.edit().apply {
+            if (uid == null) remove("cache_owner_uid") else putString("cache_owner_uid", uid)
+        }.apply()
+    }
+}
 
 class AcademicRepositoryImpl(
     private val departmentDao: DepartmentDao,
     private val courseDao: CourseDao,
     private val sectionDao: SectionDao,
-    private val scheduleDao: ScheduleDao
+    private val scheduleDao: ScheduleDao,
+    private val database: androidx.room.RoomDatabase? = null,
+    private val cacheOwnerStore: AcademicCacheOwnerStore = InMemoryCacheOwnerStore()
 ) : AcademicRepository {
     private val scheduleError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val sessionMutex = Mutex()
+    private val cacheOwnerState = kotlinx.coroutines.flow.MutableStateFlow(cacheOwnerStore.getOwnerUid())
+
+    private fun updateCacheOwner(uid: String?) {
+        cacheOwnerStore.setOwnerUid(uid)
+        cacheOwnerState.value = uid
+    }
+
+    private fun authUidFlow(): Flow<String?> = callbackFlow {
+        val auth = FirebaseManager.auth
+        trySend(auth.currentUser?.uid)
+        val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { firebaseAuth ->
+            trySend(firebaseAuth.currentUser?.uid)
+        }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
+
+    private suspend fun clearAcademicCache() {
+        val block: suspend () -> Unit = {
+            departmentDao.deleteAll()
+            courseDao.deleteAll()
+            scheduleDao.deleteAll()
+        }
+        if (database != null) {
+            database.withTransaction(block)
+        } else {
+            block()
+        }
+    }
+
+    suspend fun clearAcademicSessionCache() {
+        sessionMutex.withLock {
+            clearAcademicCache()
+            updateCacheOwner(null)
+        }
+    }
+
+    private suspend fun ensureSessionForRead(uid: String?): Boolean {
+        val authenticatedUid = uid ?: return false
+        sessionMutex.withLock {
+            val currentOwner = cacheOwnerStore.getOwnerUid()
+            if (currentOwner != null && currentOwner != authenticatedUid) {
+                clearAcademicCache()
+                updateCacheOwner(null)
+            }
+        }
+        val account = FirebaseManager.usersCollection.document(authenticatedUid).get(Source.SERVER).await()
+        val id = account.getString("id")
+        val role = account.getString("role")
+        val status = account.getString("status")
+        val valid = id == authenticatedUid && status == "active" && role in setOf("admin", "teacher", "student")
+        if (!valid) return false
+
+        return sessionMutex.withLock {
+            if (FirebaseManager.auth.currentUser?.uid == authenticatedUid) {
+                updateCacheOwner(authenticatedUid)
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> gatedRoomFlow(roomFlow: Flow<List<T>>): Flow<List<T>> =
+        kotlinx.coroutines.flow.combine(authUidFlow(), cacheOwnerState) { uid, ownerUid ->
+            uid != null && ownerUid == uid
+        }.distinctUntilChanged().flatMapLatest { allowed ->
+            if (allowed) {
+                roomFlow
+            } else {
+                kotlinx.coroutines.flow.flowOf(emptyList())
+            }
+        }
     override val scheduleSyncError: kotlinx.coroutines.flow.StateFlow<String?> = scheduleError
 
 
@@ -100,26 +208,38 @@ class AcademicRepositoryImpl(
     override fun getAllDepartments(): Flow<List<Department>> = channelFlow {
         launch(Dispatchers.IO) {
             try {
-                val remoteDepts = if (BuildConfig.EMULATOR_HOST.isNotEmpty()) {
+                if (BuildConfig.EMULATOR_HOST.isNotEmpty()) {
                     val catalogue = callDemoBackend("registrationDepartments").getJSONArray("departments")
-                    List(catalogue.length()) { index ->
+                    val remoteDepts = List(catalogue.length()) { index ->
                         val department = catalogue.getJSONObject(index)
                         com.attendance.attendanceapp.data.remote.dto.DepartmentDto(
                             id = department.getString("id"), name = department.getString("name")
                         )
                     }
+                    syncEntitiesToRoom(
+                        remoteItems = remoteDepts,
+                        map = { it.toDomain().toEntity() },
+                        keySelector = { it.id },
+                        insertBatch = { departmentDao.insertAll(it) },
+                        onItemSkipped = { android.util.Log.w("AcademicRepo", "Skipping invalid department record") },
+                        onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist departments", error) }
+                    )
                 } else {
-                    FirebaseManager.departmentsCollection.get().await()
-                        .toObjects(com.attendance.attendanceapp.data.remote.dto.DepartmentDto::class.java)
+                    authUidFlow().collectLatest { uid ->
+                        if (!ensureSessionForRead(uid)) return@collectLatest
+                        val remoteDepts = FirebaseManager.departmentsCollection.get().await()
+                            .toObjects(com.attendance.attendanceapp.data.remote.dto.DepartmentDto::class.java)
+                        if (FirebaseManager.auth.currentUser?.uid != uid) return@collectLatest
+                        syncEntitiesToRoom(
+                            remoteItems = remoteDepts,
+                            map = { it.toDomain().toEntity() },
+                            keySelector = { it.id },
+                            insertBatch = { departmentDao.insertAll(it) },
+                            onItemSkipped = { android.util.Log.w("AcademicRepo", "Skipping invalid department record") },
+                            onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist departments", error) }
+                        )
+                    }
                 }
-                syncEntitiesToRoom(
-                    remoteItems = remoteDepts,
-                    map = { it.toDomain().toEntity() },
-                    keySelector = { it.id },
-                    insertBatch = { departmentDao.insertAll(it) },
-                    onItemSkipped = { android.util.Log.w("AcademicRepo", "Skipping invalid department record") },
-                    onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist departments", error) }
-                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -128,9 +248,9 @@ class AcademicRepositoryImpl(
         }
 
         // 2. Emit local data (this runs indefinitely)
-        departmentDao.getAllDepartments().collect { entities ->
-            send(entities.map { it.toDomain() })
-        }
+        gatedRoomFlow(departmentDao.getAllDepartments().map { entities ->
+            entities.map { it.toDomain() }
+        }).collect { send(it) }
     }
 
     override fun getDepartmentById(id: String): Flow<Department?> {
@@ -161,16 +281,40 @@ class AcademicRepositoryImpl(
         }
         launch(Dispatchers.IO) {
             try {
-                val snapshot = FirebaseManager.coursesCollection.get().await()
-                val remoteCourses = snapshot.toObjects(CourseDto::class.java)
-                syncEntitiesToRoom(
-                    remoteItems = remoteCourses,
-                    map = { it.toDomain().toEntity() },
-                    keySelector = { it.courseId },
-                    insertBatch = { courseDao.insertAll(it) },
-                    onItemSkipped = { android.util.Log.w("AcademicRepo", "Skipping invalid course record") },
-                    onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist courses", error) }
-                )
+                authUidFlow().collectLatest { uid ->
+                    if (!ensureSessionForRead(uid)) return@collectLatest
+                    val account = FirebaseManager.usersCollection.document(uid!!).get(Source.SERVER).await()
+                    val role = account.getString("role")
+                    val query: Query = when (role) {
+                        "admin" -> FirebaseManager.coursesCollection
+                        "teacher" -> {
+                            val deptId = FirebaseManager.teachersCollection.document(uid).get(Source.SERVER).await().getString("departmentId")
+                                ?: return@collectLatest
+                            FirebaseManager.coursesCollection.whereEqualTo("departmentId", deptId)
+                        }
+                        "student" -> {
+                            val profile = FirebaseManager.studentsCollection.document(uid).get(Source.SERVER).await()
+                            val deptId = profile.getString("departmentId") ?: return@collectLatest
+                            val year = profile.getString("year") ?: return@collectLatest
+                            val semester = profile.getString("semester") ?: return@collectLatest
+                            FirebaseManager.coursesCollection
+                                .whereEqualTo("departmentId", deptId)
+                                .whereEqualTo("year", year)
+                                .whereEqualTo("semester", semester)
+                        }
+                        else -> return@collectLatest
+                    }
+                    val remoteCourses = query.get().await().toObjects(CourseDto::class.java)
+                    if (FirebaseManager.auth.currentUser?.uid != uid) return@collectLatest
+                    syncEntitiesToRoom(
+                        remoteItems = remoteCourses,
+                        map = { it.toDomain().toEntity() },
+                        keySelector = { it.courseId },
+                        insertBatch = { courseDao.insertAll(it) },
+                        onItemSkipped = { android.util.Log.w("AcademicRepo", "Skipping invalid course record") },
+                        onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist courses", error) }
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -178,9 +322,9 @@ class AcademicRepositoryImpl(
             }
         }
 
-        courseDao.getAllCourses().collect { entities ->
-            send(entities.map { it.toDomain() })
-        }
+        gatedRoomFlow(courseDao.getAllCourses().map { entities ->
+            entities.map { it.toDomain() }
+        }).collect { send(it) }
     }
 
     override fun getCoursesByDepartment(departmentId: String): Flow<List<Course>> {
@@ -271,10 +415,29 @@ class AcademicRepositoryImpl(
         }
         launch(Dispatchers.IO) {
             try {
-                val snapshot = FirebaseManager.schedulesCollection.get().await()
-                val remoteSchedules = snapshot.toObjects(ScheduleDto::class.java)
-                val persisted = syncEntitiesToRoom(
-                    remoteItems = remoteSchedules,
+                authUidFlow().collectLatest { uid ->
+                    if (!ensureSessionForRead(uid)) return@collectLatest
+                    val account = FirebaseManager.usersCollection.document(uid!!).get(Source.SERVER).await()
+                    val role = account.getString("role")
+                    val query: Query = when (role) {
+                        "admin" -> FirebaseManager.schedulesCollection
+                        "teacher" -> FirebaseManager.schedulesCollection.whereEqualTo("teacherUid", uid)
+                        "student" -> {
+                            val profile = FirebaseManager.studentsCollection.document(uid).get(Source.SERVER).await()
+                            val deptId = profile.getString("departmentId") ?: return@collectLatest
+                            val year = profile.getString("year") ?: return@collectLatest
+                            val semester = profile.getString("semester") ?: return@collectLatest
+                            FirebaseManager.schedulesCollection
+                                .whereEqualTo("departmentId", deptId)
+                                .whereEqualTo("year", year)
+                                .whereEqualTo("semester", semester)
+                        }
+                        else -> return@collectLatest
+                    }
+                    val remoteSchedules = query.get().await().toObjects(ScheduleDto::class.java)
+                    if (FirebaseManager.auth.currentUser?.uid != uid) return@collectLatest
+                    val persisted = syncEntitiesToRoom(
+                        remoteItems = remoteSchedules,
                     map = { it.toDomain().toEntity() },
                     keySelector = { it.scheduleId },
                     insertBatch = { scheduleDao.insertAll(it) },
@@ -282,6 +445,7 @@ class AcademicRepositoryImpl(
                     onFailure = { error -> android.util.Log.w("AcademicRepo", "Failed to persist schedules", error) }
                 )
                 scheduleError.value = if (persisted) null else "Schedules could not be saved locally."
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -290,9 +454,9 @@ class AcademicRepositoryImpl(
             }
         }
 
-        scheduleDao.getAllSchedules().collect { entities ->
-            send(entities.map { it.toDomain() })
-        }
+        gatedRoomFlow(scheduleDao.getAllSchedules().map { entities ->
+            entities.map { it.toDomain() }
+        }).collect { send(it) }
     }
 
     private data class ScopedRead<T>(val role: String, val rows: List<T>)

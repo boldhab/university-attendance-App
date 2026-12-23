@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { getAdminFirebaseApp, getAdminAuth } from "@/lib/firebase/admin";
-import { authHost, demoProject } from "@/lib/firebase/environment";
+import { serverFirebaseAuthConfig } from "@/lib/firebase/environment";
 import { AdminFailure, invalidCredentials } from "./failure";
 
 async function passwordRequest(
@@ -10,8 +10,9 @@ async function passwordRequest(
   body: object,
 ) {
   getAdminFirebaseApp();
+  const { endpoint, apiKey, projectId } = serverFirebaseAuthConfig(process.env);
   const response = await fetch(
-    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:${operation}?key=demo-web-api`,
+    `${endpoint}:${operation}?key=${encodeURIComponent(apiKey)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -21,7 +22,7 @@ async function passwordRequest(
       signal: AbortSignal.timeout(7_000),
     },
   );
-  return { response, data: (await response.json()) as unknown };
+  return { response, data: (await response.json()) as unknown, projectId };
 }
 
 const authError = z.object({ error: z.object({ message: z.string() }) });
@@ -35,11 +36,14 @@ const rejectedCredentials = new Set([
 ]);
 
 export async function verifyPassword(email: string, password: string) {
-  const { response, data } = await passwordRequest("signInWithPassword", {
-    email,
-    password,
-    returnSecureToken: true,
-  });
+  const { response, data, projectId } = await passwordRequest(
+    "signInWithPassword",
+    {
+      email,
+      password,
+      returnSecureToken: true,
+    },
+  );
   if (!response.ok) {
     const error = authError.safeParse(data);
     if (error.success && rejectedCredentials.has(error.data.error.message))
@@ -58,7 +62,7 @@ export async function verifyPassword(email: string, password: string) {
   const { idToken } = parsed.data;
   const claims = await getAdminAuth().verifyIdToken(idToken, true);
   if (
-    claims.aud !== demoProject ||
+    claims.aud !== projectId ||
     claims.firebase.sign_in_provider !== "password" ||
     !claims.uid ||
     claims.uid.includes("/") ||

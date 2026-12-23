@@ -37,6 +37,36 @@ export function assertDemoEnvironment(env: NodeJS.ProcessEnv) {
     }
 }
 
+export type FunctionsEnvironment = {
+    mode: "emulator" | "online";
+    projectId: string;
+};
+
+function parseFirebaseConfigProjectId(raw: string | undefined): string | undefined {
+    if (!raw) return undefined;
+    try {
+        const parsed = JSON.parse(raw) as { projectId?: unknown };
+        return typeof parsed.projectId === "string" ? parsed.projectId : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export function resolveFunctionsEnvironment(env: NodeJS.ProcessEnv): FunctionsEnvironment {
+    if (env.FUNCTIONS_EMULATOR === "true") {
+        assertDemoEnvironment(env);
+        return { mode: "emulator", projectId: "demo-attendify" };
+    }
+    if (env.FIREBASE_AUTH_EMULATOR_HOST || env.FIRESTORE_EMULATOR_HOST) {
+        throw new RequestError(503, "service_unavailable");
+    }
+    const projectId = env.GCLOUD_PROJECT || env.GOOGLE_CLOUD_PROJECT || parseFirebaseConfigProjectId(env.FIREBASE_CONFIG);
+    if (!projectId || projectId === "demo-attendify") {
+        throw new RequestError(503, "service_unavailable");
+    }
+    return { mode: "online", projectId };
+}
+
 export function objectInput(input: unknown, fields: readonly string[]): Record<string, unknown> {
     if (!input || typeof input !== "object" || Array.isArray(input) ||
         Object.keys(input).length !== fields.length ||

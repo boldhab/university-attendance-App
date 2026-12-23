@@ -11,6 +11,7 @@ const users = {
   admin: ['admin', 'active'], teacher: ['teacher', 'active'], otherTeacher: ['teacher', 'active'],
   student: ['student', 'active'], otherStudent: ['student', 'active'],
   pending: ['student', 'pending'], inactive: ['student', 'inactive'],
+  pendingTeacher: ['teacher', 'pending'], inactiveTeacher: ['teacher', 'inactive'],
 };
 
 before(async () => {
@@ -37,6 +38,12 @@ before(async () => {
       setDoc(doc(db, 'attendance_records', 'record'), { studentId: 'student', studentUid: 'student', sessionId: 'mine' }),
       setDoc(doc(db, 'attendance_records', 'legacy'), { studentId: 'student', sessionId: 'other' }),
       setDoc(doc(db, 'attendance_records', 'other'), { studentId: 'otherStudent', studentUid: 'otherStudent', sessionId: 'other' }),
+      setDoc(doc(db, 'attendance_correction_requests', 'studentRequest'), {
+        studentUid: 'student', teacherUid: 'teacher', status: 'PENDING',
+      }),
+      setDoc(doc(db, 'attendance_correction_requests', 'otherRequest'), {
+        studentUid: 'otherStudent', teacherUid: 'otherTeacher', status: 'PENDING',
+      }),
       setDoc(doc(db, 'notifications', 'own'), { userId: 'student', isRead: false }),
       setDoc(doc(db, 'notifications', 'other'), { userId: 'otherStudent', isRead: false }),
       setDoc(doc(db, 'unknown', 'private'), { data: true }),
@@ -91,6 +98,28 @@ test('pending and inactive accounts have bounded reads', async () => {
   await assertFails(getDoc(doc(dbFor('pending'), 'attendance_records', 'record')));
   await assertFails(getDoc(doc(dbFor('inactive'), 'departments', 'dept')));
   await assertFails(getDoc(doc(dbFor('inactive'), 'courses', 'course')));
+});
+
+test('correction requests require active ownership role', async () => {
+  const requests = 'attendance_correction_requests';
+
+  await assertSucceeds(getDoc(doc(dbFor('student'), requests, 'studentRequest')));
+  await assertSucceeds(getDoc(doc(dbFor('teacher'), requests, 'studentRequest')));
+  await assertSucceeds(getDoc(doc(dbFor('admin'), requests, 'studentRequest')));
+
+  await assertFails(getDoc(doc(dbFor('pending'), requests, 'studentRequest')));
+  await assertFails(getDoc(doc(dbFor('inactive'), requests, 'studentRequest')));
+  await assertFails(getDoc(doc(dbFor('pendingTeacher'), requests, 'studentRequest')));
+  await assertFails(getDoc(doc(dbFor('inactiveTeacher'), requests, 'studentRequest')));
+
+  await assertFails(getDoc(doc(dbFor('otherStudent'), requests, 'studentRequest')));
+  await assertFails(getDoc(doc(dbFor('otherTeacher'), requests, 'studentRequest')));
+  await assertFails(getDoc(doc(dbFor('student'), requests, 'otherRequest')));
+  await assertFails(getDoc(doc(dbFor('teacher'), requests, 'otherRequest')));
+
+  await assertFails(setDoc(doc(dbFor('student'), requests, 'forged'), {
+    studentUid: 'student', teacherUid: 'teacher',
+  }));
 });
 
 test('academic scope uses explicit cohort and teacher queries', async () => {

@@ -1,0 +1,108 @@
+export const users = [
+  {
+    uid: "seed-admin-1",
+    name: "Dr. Sarah Jenkins",
+    email: "sarah.jenkins@university.edu",
+    role: "admin",
+    status: "active",
+  },
+  {
+    uid: "seed-teacher-1",
+    name: "Prof. David Chen",
+    email: "david.chen@university.edu",
+    role: "teacher",
+    status: "active",
+  },
+  {
+    uid: "seed-teacher-2",
+    name: "Dr. Amira Hassan",
+    email: "amira.hassan@university.edu",
+    role: "teacher",
+    status: "active",
+  },
+  {
+    uid: "seed-student-1",
+    name: "Liam O'Connor",
+    email: "liam.oconnor@student.university.edu",
+    role: "student",
+    status: "active",
+    studentId: "2026001",
+    departmentId: "dept-cs",
+    year: "1",
+    semester: "1",
+  },
+  {
+    uid: "seed-student-2",
+    name: "Maya Patel",
+    email: "maya.patel@student.university.edu",
+    role: "student",
+    status: "active",
+    studentId: "2026002",
+    departmentId: "dept-cs",
+    year: "2",
+    semester: "1",
+  },
+  {
+    uid: "seed-student-3",
+    name: "Noah Al-Mansoor",
+    email: "noah.almansoor@student.university.edu",
+    role: "student",
+    status: "pending",
+    studentId: "2026003",
+    departmentId: "dept-ee",
+    year: "2",
+    semester: "1",
+  },
+  {
+    uid: "seed-student-4",
+    name: "Elena Rostova",
+    email: "elena.rostova@student.university.edu",
+    role: "student",
+    status: "inactive",
+    studentId: "2026004",
+    departmentId: "dept-ba",
+    year: "3",
+    semester: "2",
+  },
+];
+
+export const teacherAssignments = [
+  {
+    id: "assign-teacher1-cs101",
+    teacherUid: "seed-teacher-1",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    periodId: "period-2026-fall",
+  },
+  {
+    id: "assign-teacher1-cs204",
+    teacherUid: "seed-teacher-1",
+    courseId: "course-cs204",
+    sectionId: "sec-cs204-a",
+    periodId: "period-2026-fall",
+  },
+  {
+    id: "assign-teacher2-ee210",
+    teacherUid: "seed-teacher-2",
+    courseId: "course-ee210",
+    sectionId: "sec-ee210-a",
+    periodId: "period-2026-fall",
+  },
+];
+
+export const studentEnrollments = [
+  {
+    id: "enroll-student1-cs101",
+    studentUid: "seed-student-1",
+    courseId: "course-cs101",
+    sectionId: "sec-cs101-a",
+    periodId: "period-2026-fall",
+  },
+  {
+    id: "enroll-student2-cs204",
+    studentUid: "seed-student-2",
+    courseId: "course-cs204",
+    sectionId: "sec-cs204-a",
+    periodId: "period-2026-fall",
+  },
+];

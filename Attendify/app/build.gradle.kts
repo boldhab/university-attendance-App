@@ -19,6 +19,7 @@ android {
         versionName = "1.0"
 
         buildConfigField("String", "EMULATOR_HOST", "\"\"")
+        buildConfigField("String", "FUNCTIONS_BASE_URL", "\"https://us-central1-attendify-219da.cloudfunctions.net\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +34,7 @@ android {
             val host = providers.gradleProperty("attendifyEmulatorHost").orElse("10.0.2.2").get()
             require(host in setOf("10.0.2.2", "127.0.0.1")) { "Use the Android emulator or adb reverse." }
             buildConfigField("String", "EMULATOR_HOST", "\"$host\"")
+            buildConfigField("String", "FUNCTIONS_BASE_URL", "\"http://$host:5001/demo-attendify/us-central1\"")
         }
         release {
             isMinifyEnabled = false
@@ -88,6 +90,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     
     // CameraX
     implementation(libs.androidx.camera.core)

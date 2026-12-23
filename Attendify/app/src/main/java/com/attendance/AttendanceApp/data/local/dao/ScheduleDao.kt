@@ -37,4 +37,7 @@ interface ScheduleDao {
 
     @Query("DELETE FROM schedules WHERE scheduleId = :scheduleId")
     suspend fun deleteScheduleById(scheduleId: String)
+
+    @Query("DELETE FROM schedules")
+    suspend fun deleteAll()
 }

@@ -1,1 +1,8 @@
-{"projects":{"default":"demo-attendify"}}
+{
+  "projects": {
+    "default": "demo-attendify",
+    "attendify": "attendify-e8b91"
+  },
+  "targets": {},
+  "etags": {}
+}

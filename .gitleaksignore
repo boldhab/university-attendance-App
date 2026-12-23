@@ -1,2 +1,5 @@
 # Public M3 milestone description matched by the generic API-key heuristic.
 7336e8117be296481ad5376ffc4a330120aba382:scripts/github/milestones.json:generic-api-key:12
+
+# Public Firebase client key in a removed backup configuration file.
+e3d66dc25309d92fe0935855ca5e0510b6ba7048:Attendify/app/google-services.json.backup:gcp-api-key:18

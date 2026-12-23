@@ -23,6 +23,8 @@ class App : Application() {
             database.teacherDao()
         ) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (academicRepository as? com.attendance.attendanceapp.data.repository.AcademicRepositoryImpl)
+                    ?.clearAcademicSessionCache()
                 database.clearAllTables()
             }
         }
@@ -41,7 +43,9 @@ class App : Application() {
             database.departmentDao(),
             database.courseDao(),
             database.sectionDao(),
-            database.scheduleDao()
+            database.scheduleDao(),
+            database = database,
+            cacheOwnerStore = com.attendance.attendanceapp.data.repository.SharedPreferencesCacheOwnerStore(this)
         )
     }
 

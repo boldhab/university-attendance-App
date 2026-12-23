@@ -18,12 +18,12 @@ import {
 } from "./corrections";
 import {
     accountPolicy,
-    assertDemoEnvironment,
     documentId,
     objectInput,
     registrationInput,
     RequestError,
     requireActive,
+    resolveFunctionsEnvironment,
     roles,
 } from "./policy";
 
@@ -32,18 +32,25 @@ interface Caller {
     email: string | undefined;
 }
 
+function initBackendApp() {
+    const env = resolveFunctionsEnvironment(process.env);
+    if (env.mode === "emulator") {
+        return getApps()[0] ?? initializeApp({ projectId: env.projectId });
+    }
+    return getApps()[0] ?? initializeApp();
+}
+
 function post(operation: (db: Firestore, caller: Caller, body: unknown) => Promise<object>) {
     return onRequest({ region: "us-central1" }, async (request, response) => {
         response.set("Cache-Control", "no-store");
         try {
-            assertDemoEnvironment(process.env);
+            const app = initBackendApp();
             if (request.method !== "POST") {
                 response.set("Allow", "POST");
                 throw new RequestError(405, "method_not_allowed");
             }
             const bearer = /^Bearer ([^\s]+)$/i.exec(request.headers.authorization ?? "")?.[1];
             if (!bearer) throw new RequestError(401, "authentication_required");
-            const app = getApps()[0] ?? initializeApp({ projectId: "demo-attendify" });
             const auth = getAuth(app);
             let token: DecodedIdToken;
             let email: string | undefined;
@@ -213,12 +220,11 @@ export const deactivateAccount = post(async (db, { token }, input) => {
 export const registrationDepartments = onRequest({ region: "us-central1" }, async (request, response) => {
     response.set("Cache-Control", "no-store");
     try {
-        assertDemoEnvironment(process.env);
+        const app = initBackendApp();
         if (request.method !== "GET") {
             response.set("Allow", "GET");
             throw new RequestError(405, "method_not_allowed");
         }
-        const app = getApps()[0] ?? initializeApp({ projectId: "demo-attendify" });
         const departments = await getFirestore(app).collection("departments").get();
         response.json({ departments: departments.docs.flatMap(doc => {
             const name: unknown = doc.get("name");
@@ -270,7 +276,7 @@ function projectionOperation(action: "pair" | "read") {
     return onRequest({ region: "us-central1" }, async (request, response) => {
         response.set("Cache-Control", "no-store");
         try {
-            assertDemoEnvironment(process.env);
+            const app = initBackendApp();
             if (request.method !== "POST") {
                 response.set("Allow", "POST");
                 throw new RequestError(405, "method_not_allowed");
@@ -278,7 +284,6 @@ function projectionOperation(action: "pair" | "read") {
             if (!request.is("application/json") || request.rawBody.length > 1024) {
                 throw new RequestError(400, "invalid_input");
             }
-            const app = getApps()[0] ?? initializeApp({ projectId: "demo-attendify" });
             response.json(await useProjection(getFirestore(app), getAuth(app), request.body, action));
         } catch (error) {
             if (error instanceof RequestError) response.status(error.status).json({ error: error.code });
